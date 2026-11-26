@@ -1,0 +1,51 @@
+
+Usage: The following command line options are available with lda:
+-----------------------------------------------------------------
+ -t <file> : use data in <file> to train classifier
+             (will give resubstitution error if used without -c)
+
+ -c <file> : classify data in <file>. 
+             (Behaviour undefined if used without -t) 
+
+ -noprior : specified to override priors supplied or estimated,
+            by uniform (1/J) priors
+
+
+File Formats:
+-------------
+     
+1.Training Data Set file
+
+
+     J n p   (J=no of classes, n=total no of datapoints in training set
+              p=dimension of (vector) data points)
+
+     [prior   pi1 pi2 ... piJ]
+
+     data
+
+     <for each data point> class(0:J-1) x1 x2 ... xp
+
+
+
+
+
+
+2. File containing data to be classified
+
+
+
+ 2 cases: actual classification known/unknown
+
+ case 1(known): 
+ --------------
+     known
+     class d1 d2 ... dp <as many data points as necessary>
+
+ case 2(unknown):
+ ----------------
+      unknown
+      d1 d2 ... dp <as many as necessary>
+
+
+

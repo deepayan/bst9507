@@ -1,0 +1,223 @@
+#include stdio
+#include math
+
+
+/* this is a function for calculating eigen values and vectors of a
+   symmetric ( n.n.d. ? ) matrix A (nxn) by Jacobi's method              */
+
+
+float kronecker_delta(int ,int );
+float off_diag_sum(float **, int );
+void jacobi_method(float **, int , float *, float **, float);
+void store_jacobi_results_in_file(FILE *, float **, int, float);
+
+
+float kronecker_delta(int m,int n)
+   {
+   if(m==n)return 1; else return 0;
+   }
+
+
+float off_diag_sum(float **a, int n)
+   {
+   float sum=0;
+   int i,j;
+
+   for(i=0;i<n;i++)
+   for(j=0;j<n;j++)
+   	if(i!=j)sum+=a[i][j]*a[i][j];
+
+   return sum;
+   }
+
+
+void jacobi_method(float **pass, int n, float *lambda, float **p, float error)
+   {
+   /* the whole of the matrix A must be passed, only upper half 
+      will not do. the pass matrix is copied to a, so that the 
+      matrix in the original program can be re-used.
+      the lambda vector returns the e-values, p returns e-vectors
+   */
+
+   float **a,**temp,**rot;
+   float theta, max;
+   int j_max,i_max;
+   int i,j,k;
+
+   a=(float**)malloc(n*sizeof(float*));
+   temp=(float**)malloc(n*sizeof(float*));
+   rot=(float**)malloc(n*sizeof(float*));
+
+   for(i=0;i<n;i++)
+   	{
+   	a[i]=(float*)malloc(n*sizeof(float));
+   	temp[i]=(float*)malloc(n*sizeof(float));
+   	rot[i]=(float*)malloc(n*sizeof(float));
+   	}
+
+   for(i=0;i<n;i++)
+   for(j=0;j<n;j++)
+   	{
+   	a[i][j]=pass[i][j];
+   	p[i][j]=kronecker_delta(i,j);
+   	}
+
+   while(off_diag_sum(a,n)>error)
+   	{
+   	i_max=j_max=0;
+	max=0;
+
+   	for(i=0;i<n;i++)
+   	for(j=i+1;j<n;j++)
+   	   if(a[i][j]*a[i][j]>max)
+   		{
+   		max=a[i][j]*a[i][j];
+   		i_max=i;
+   		j_max=j;
+   		}
+
+	theta=3.1415962/4;
+	if(a[i_max][i_max]-a[j_max][j_max]!=0)
+   	theta=.5*atan(2*a[i_max][j_max]/(a[i_max][i_max]-a[j_max][j_max]));
+
+
+   	for(i=0;i<n;i++)
+   	for(j=0;j<n;j++)
+   	   {
+   	   rot[i][j]=kronecker_delta(i,j);
+   	   rot[i_max][i_max]=  cos(theta);
+   	   rot[i_max][j_max]=  sin(theta);
+   	   rot[j_max][i_max]= -rot[i_max][j_max];
+   	   rot[j_max][j_max]=  rot[i_max][i_max];
+   	   }
+
+
+   	for(i=0;i<n;i++)
+   	for(j=0;j<n;j++)
+   	   {
+   	   temp[i][j]=0;
+   	   for(k=0;k<n;k++)temp[i][j]+=a[i][k]*rot[j][k];
+   	   }
+
+   	for(i=0;i<n;i++)
+   	for(j=0;j<n;j++) a[i][j]=temp[i][j];
+
+
+
+
+   	for(i=0;i<n;i++)
+   	for(j=0;j<n;j++)
+   	   {
+   	   temp[i][j]=0;
+   	   for(k=0;k<n;k++)temp[i][j]+=rot[i][k]*a[k][j];
+   	   }
+
+   	for(i=0;i<n;i++)
+   	for(j=0;j<n;j++) a[i][j]=temp[i][j];
+
+
+
+
+   	for(i=0;i<n;i++)
+   	for(j=0;j<n;j++)
+   	   {
+   	   temp[i][j]=0;
+   	   for(k=0;k<n;k++)temp[i][j]+=rot[i][k]*p[k][j];
+   	   }
+
+   	for(i=0;i<n;i++)
+   	for(j=0;j<n;j++) p[i][j]=temp[i][j];
+
+/*
+
+
+printf("\n\nA matrix:\n");
+for(i=0;i<n;i++)
+	{
+	printf("\n");
+	for(j=0;j<n;j++)printf("   %f",a[i][j]);
+	}
+
+printf("\n\nP matrix:\n");
+for(i=0;i<n;i++)
+	{
+	printf("\n");
+	for(j=0;j<n;j++)printf("   %f",p[i][j]);
+	}
+
+*/
+
+   	} /*end of while*/
+
+   for(i=0;i<n;i++)lambda[i]=a[i][i];
+
+
+   return;
+   }
+
+
+
+
+void store_jacobi_results_in_file(FILE *out, float **a, int n, float error)
+   {
+   float *l,**p;
+   int i,j,k,m;
+   float sum;
+
+   l=(float*)malloc(n*sizeof(float));
+
+   p=(float**)malloc(n*sizeof(float*));
+   for(i=0;i<n;i++)
+	{
+	p[i]=(float*)malloc(n*sizeof(float));
+	}
+
+
+fprintf(out,"\n\ninput matrix:\n");
+for(i=0;i<n;i++)
+	{
+	fprintf(out,"\n");
+	for(j=0;j<n;j++)fprintf(out,"   %f",a[i][j]);
+	}
+
+   jacobi_method(a, n, l , p, error);
+
+   fprintf(out,"\n\neigen-values and eigen vectors :\n\n");
+   for(i=0;i<n;i++)fprintf(out,"   %10d",i);
+   fprintf(out,"\n\n");
+   for(i=0;i<n;i++)fprintf(out,"   %10g",l[i]);
+   fprintf(out,"\n\n");
+   
+   for(i=0;i<n;i++)
+   	{
+   	for(j=0;j<n;j++)fprintf(out,"   %10g",p[j][i]);
+   	fprintf(out,"\n");
+	}
+
+   fprintf(out,"\n\n\n actual values of Ax's and lx's :");
+   fprintf(out,"\n\n  Ax             lx");
+
+   for(m=0;m<n;m++)
+   	{
+   	fprintf(out,"\n\npair no %d :\n",m);
+
+   	for(k=0;k<n;k++)
+   	   {
+   	   sum=0;
+   	   for(i=0;i<n;i++)sum+=a[k][i]*p[m][i];
+   	   fprintf(out,"\n   %10g",sum);
+
+   	   fprintf(out,"   %10g",l[m]*p[m][k]);
+
+   	   }
+
+
+
+
+   	}
+
+   }
+
+
+
+

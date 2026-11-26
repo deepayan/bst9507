@@ -1,0 +1,194 @@
+
+
+
+
+   INSTRUCTIONS: Use UP/DOWN keys and PREV/NEXT SCREEN .
+
+
+
+                         M A N U A L
+                         -----------
+
+   
+   Disclaimer:The following purports to give an idea
+              of what this package is supposed to do.
+              However,we do not guarantee (or even 
+              hope) that this is in any manner related
+              to what the package will actually do
+              in practice.
+
+
+   STRUCTURE OF THIS MANUAL:
+
+   The manual starts with a description of the various 
+   choices available, and a brief summary of the usages
+   of some of the options ( the other options are in most
+   cases obvious ).
+
+   This is followed by a brief description of the route
+   one must take to perform some standard tasks. 
+
+
+
+   Overview:  The package [T-SPICE] is menu-driven and
+              tries to be self-explanatory(to the extent
+              possible) at all stages.The user should
+              keep an eye on the last line on the screen,
+              where messages often appear.
+
+              The package has been designed to handle 
+              more than one dataset/model at a time.[The
+              upper limit is currently set at 50] Each 
+              such entity potentially consists of a model
+              part and a sample part.These two parts
+              usually do not interact,except when a model 
+              is used to simulate data.
+
+
+   The Options In The Program Menus(and submenus) are:
+   --------------------------------------
+	      Read Data from file
+	      Simulation of ARMA models
+	      Compute ARMA model moments 	      
+	      Difference/Transform data
+		    Copy Dataset into New Dataset
+		    Difference/Transform existing data
+			Difference the Series
+			Seasonal Difference
+			Box-Cox Transformation
+			Other Transformations
+			Plot Current Data
+			Store Current Data
+			Exit(without storing)
+		    Exit
+	       Proceed with analysis
+		    Time Series Plot
+		    ACF/PACF Estimation 
+		    Unit Root Tests
+		    Preliminary Estimation
+		    ML Estimation
+                    Default Sequence
+		    Exit
+	       Modify Setup Parameters
+	       Copy Dataset Into New Dataset
+	       Save a Dataset in a File
+	       Check Current Status of a Dataset
+	       Manual
+	       About the Authors
+	       Exit			
+
+
+
+   The Options Are Briefly Explained Below:
+   ---------------------------------------
+
+   Read Data from file:
+
+         used to input data from datafile.Can currently 
+         handle only single variable data.The file can 
+         be typed at a prompt (should be left blank to
+         cancel) or can be chosen by browsing through 
+         (accessible) directories. The program gives a 
+         warning if it finds something unexpected in the 
+         file. (it gives a warning if the file has data
+         in the form 2.3e-12, however, there is no problem 
+         in reading such files.)
+
+   
+   Simulation of ARMA models:
+
+         inputs causal ARMA model and simulates data;
+         gives the option of choosing a model previously 
+         defined.
+
+   Compute ARMA model moments:	      
+
+         asks the user to enter an ARMA model; checks 
+         causality and invertibility; calculates model
+         ACF/PACF; gives the option of choosing a model
+         entered previously for simulation.
+
+   Difference/Transform data
+
+	    Copy Dataset into New Dataset
+	    Difference/Transform existing data
+
+		Difference the Series
+		Seasonal Difference
+		Box-Cox Transformation
+		Other Transformations - NOT DONE YET
+ 		Plot Current Data
+		Store Current Data
+		Exit(without storing)
+	    Exit
+   
+
+   Proceed with analysis:
+
+         chooses a data set from those currently existing     
+         (must be nonempty,a bare model would not do).
+         Allow computation of sample ACF/PACF(using Durbin
+         Levinson), Testing for Unit Roots(using Dickey
+         Fuller), Preliminary Estimation, Maximum 
+         Likelihood Estimation.
+	 These can be done separately, or also by the
+	 'default sequence' option (which, however, is
+	 at the moment not a very safe choice ! )            
+   
+
+   Modify Setup Parameters
+
+	 might give better pictures from stat-math.
+                  
+   Copy Dataset Into New Dataset:
+
+         copies whole or part of the existing dataset
+         as a new dataset. This is useful if you want
+	 to fit 2 different models on the same data.
+	 In that case, you have to copy the dataset
+	 into a new one and work with it.
+
+   Save a Dataset in a File:
+
+         chooses and saves a dataset in a file.
+    
+
+   Check Current Status of a Dataset:
+
+         chooses a data set/model from those currently 
+         existing,and gives a comprehensive summary of what 
+         has been done so far.Allows the user to view and 
+         save details( not fully functional yet).
+
+
+
+   ---------------------------------------------------
+
+	STANDARD TASKS:
+
+   data analysis : read data from file, choose 'proceed 
+   with analysis'.
+
+   checking causality & invertibility : choose 'ARMA model
+   moments' and enter model.
+
+   
+   
+                       PRESS RETURN TO EXIT
+   
+
+  
+  
+
+
+
+
+
+
+
+
+
+
+
+
+

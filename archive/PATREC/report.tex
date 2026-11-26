@@ -1,0 +1,186 @@
+
+
+\documentstyle{article}
+
+\oddsidemargin .1in
+\evensidemargin .1in
+\textwidth 6.2in
+\topmargin -.5in
+\textheight 9in
+
+\begin{document}
+
+{\bf Pattern Recognition Assignment}
+
+Deepayan Sarkar
+
+{\bf Roll CM4}
+
+\vspace{.1in}
+\textbf{Resubstitution and Test Set Error for Various Classification 
+Techniques}
+
+{\bf NB:}Nearest Neighbour classification involves randomisation in certain
+cases, so results may differ 
+
+slightly if the procedure is repeated. Results 
+given here are those from a single run.\\
+
+\textbf{1st generated dataset:}
+
+(Dataset suitable for Linear Discriminant Analysis)
+
+\textbf{Optimal Error: .178}
+
+\begin{tabular}{|l|c|c|}
+\hline
+Method & Resubstitn & Test Set\\
+       &  Error         & Error   \\
+\hline\hline
+LDA & .148 & .179 \\
+QDA & .148&.178 \\
+Kernel &.151 & .181\\
+Neural Network & & \\
+\hline
+1 Nearest Neighbour & 0& .244\\
+2 Nearest Neighbours &.110 &.238\\
+3 Nearest Neighbours & .109&.212\\
+4 Nearest Neighbours & .132&.205\\
+5 Nearest Neighbours & .126&.195\\
+6 Nearest Neighbours & .145&.192\\
+7 Nearest Neighbours & .128&.191\\
+8 Nearest Neighbours & .142&.192\\
+9 Nearest Neighbours & .146&.189\\
+10 Nearest Neighbours &.145&.190\\
+15 Nearest Neighbours & .158&.184\\
+20 Nearest Neighbours & .156&.182\\
+282 Nearest Neighbours & .156&.182\\
+\hline
+\end{tabular}
+\vspace{.2in}
+
+\textbf{2nd generated dataset}
+
+(Dataset suitable for Quadratic Discriminant Analysis)
+
+\textbf{Optimal Error: .093}
+
+\begin{tabular}{|l|c|c|}
+
+\hline
+Method & Resubstitn & Test Set\\
+       &  Error         & Error   \\
+\hline\hline
+
+LDA & .148&.158\\
+QDA & .088&.092\\
+Kernel &.085&.097\\
+Neural Network & &\\
+\hline
+1 Nearest Neighbour &0 &.125\\
+2 Nearest Neighbours &.073 &.131\\
+3 Nearest Neighbours & .061&.102\\
+4 Nearest Neighbours & .063&.103\\
+5 Nearest Neighbours & .080&.101\\
+6 Nearest Neighbours & .082&.103\\
+7 Nearest Neighbours & .085&.101\\
+8 Nearest Neighbours & .078&.100\\
+9 Nearest Neighbours & .088&.098\\
+10 Nearest Neighbours & .089&.100\\
+15 Nearest Neighbours & .088&.099\\
+20 Nearest Neighbours & .098&.097\\
+25 Nearest Neighbours & .091&.098\\
+\hline
+
+\end{tabular}
+
+\vspace{.2in}
+
+
+\textbf{3rd generated dataset}
+
+(Dataset unsuitable for both Linear and Quadratic Discriminant Analysis)
+
+\textbf{Optimal Error:0}
+
+\begin{tabular}{|l|c|c|}
+
+\hline
+Method & Resubstitn & Test Set\\
+       &  Error         & Error   \\
+\hline\hline
+
+LDA &.428 &.488\\
+QDA &.440 &.500\\
+Kernel &.040 &.055\\
+Neural Network & &\\
+\hline
+1 Nearest Neighbour & 0&.028\\
+2 Nearest Neighbours & .010&.033\\
+3 Nearest Neighbours & .014&.032\\
+4 Nearest Neighbours & .014&.035\\
+5 Nearest Neighbours & .010&.036\\
+6 Nearest Neighbours & .017&.037\\
+7 Nearest Neighbours & .015&.037\\
+8 Nearest Neighbours & .012&.042\\
+9 Nearest Neighbours & .015&.043\\
+10 Nearest Neighbours & .024&.043\\
+15 Nearest Neighbours & .022&.044\\
+20 Nearest Neighbours & .032&.045\\
+\hline
+
+\end{tabular}
+\\
+
+\textbf{Real Data}
+
+(Vowel Data)
+
+\textbf{Optimal Error: unknown}
+
+\begin{tabular}{|l|c|c|}
+
+\hline
+Method & Resubstitn & Test Set\\
+       &  Error         & Error   \\
+\hline\hline
+
+LDA &.290 &.251\\
+QDA &.213 &.198\\
+Kernel &.178 &.198\\
+Neural Network & &\\
+\hline
+1 Nearest Neighbour & 0&.246\\
+2 Nearest Neighbours & .150&.221\\
+3 Nearest Neighbours & .144&.206\\
+4 Nearest Neighbours & .168&.203\\
+5 Nearest Neighbours & .179&.197\\
+6 Nearest Neighbours & .186&.192\\
+7 Nearest Neighbours & .192&.185\\
+8 Nearest Neighbours & .200&.195\\
+9 Nearest Neighbours & .221&.209\\
+10 Nearest Neighbours & .212&.212\\
+15 Nearest Neighbours & .224&.230\\
+18 Nearest Neighbours & .218&.224\\
+\hline
+
+\end{tabular}
+
+
+\end{document}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

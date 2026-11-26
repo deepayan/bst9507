@@ -1,0 +1,338 @@
+
+/* try to make this a function which returns a file .
+   treat this as an independent program,including appropriate headers,
+   and see if this works */
+
+#include curses
+#include stdlib
+#include math
+#include processes
+#include string
+#include "[user.bst9507.headers]getche.h"
+#include "window.h"
+#include "[user.bst9312]dir.c"   /* does not exist, ...*/
+
+
+char* corresponding_dir_file(char *);
+char* full_file_name(char *,char *);
+char* full_dir_name(char *,char *);
+char* mother_dir(char *);
+
+
+
+char* corresponding_dir_file(char *directory_name)
+   {
+   char *ss,*dir_name;
+   int last_dot,bracket,i;
+
+   ss=(char*)malloc(255*sizeof(char));
+   dir_name=(char*)malloc(255*sizeof(char));
+   strcpy(dir_name,directory_name);
+   i=0;
+
+   while(dir_name[i]!=0)
+   	{
+   	if(dir_name[i]=='.')last_dot=i;
+   	else if(dir_name[i]==']')bracket=i;
+   	i++;
+   	}
+
+   dir_name[last_dot]=']';
+   dir_name[bracket]='.';
+
+   sprintf(ss,"%sdir",dir_name);
+   return ss;
+   }
+
+
+
+char* full_file_name(char *dir_name,char *file_name)
+   {
+   char *ss;
+
+   ss=(char*)malloc(255*sizeof(char));
+   sprintf(ss,"%s%s",dir_name,file_name);
+   return ss;
+   }
+
+
+
+char* full_dir_name(char *directory_name,char *name)
+   {
+   char *ss,*dir_name;
+   int bracket,i;
+
+   ss=(char*)malloc(255*sizeof(char));
+   dir_name=(char*)malloc(255*sizeof(char));
+   strcpy(dir_name,directory_name);
+   i=0;
+
+   while(dir_name[i]!=0)
+   	{
+   	if(dir_name[i]==']')bracket=i;
+   	i++;
+   	}
+
+   dir_name[bracket]='.';
+
+   sprintf(ss,"%s%s]",dir_name,name);
+   return ss;
+   }
+
+
+char* mother_dir(char *directory_name)
+   {
+   char *ss,*dir_name;
+   int last_dot,i;
+
+   ss=(char*)malloc(255*sizeof(char));
+   dir_name=(char*)malloc(255*sizeof(char));
+   strcpy(dir_name,directory_name);
+   i=0;
+   last_dot=0;
+   while(dir_name[i]!=0)
+   	{
+   	if(dir_name[i]=='.')last_dot=i;
+   	i++;
+   	}
+
+   if(last_dot==0)return dir_name;
+
+   dir_name[last_dot]=']';
+
+   for(i=0;i<=last_dot;i++)ss[i]=dir_name[i];
+   ss[last_dot+1]=0;
+   return ss;
+   }
+
+
+
+
+
+
+char *result_of_browse(char *pwd)
+{
+DIR *d;
+WINDOW *wfiles,*wdirs,*wait;
+int cur_dir,start_dir, cur_file,start_file;
+int count,ii,c1,c2,field,c3,c,len,loop,lens;
+int f_t,d_t; /*running count of array size of files,dirs*/
+int no_of_files,no_of_dirs;
+char **files,**dirs;
+char *dummy,*dum;
+char *command;
+FILE *in,*com;
+
+dummy=(char*)malloc(80*sizeof(char*));
+dum=(char*)malloc(80*sizeof(char*));
+files=(char**)malloc(1*sizeof(char*));
+dirs=(char**)malloc(1*sizeof(char*));
+files[0]=(char*)malloc(1*sizeof(char));
+dirs[0]=(char*)malloc(1*sizeof(char));
+f_t=d_t=1;
+
+command=(char*)malloc(255*sizeof(char));
+
+initscr();
+
+wfiles=newwin(12,30,5,2);
+wdirs=newwin(12,30,5,37);
+wait=newwin(9,21,8,15);
+scrollok(wfiles,1);
+scrollok(wdirs,1);
+printf("[?4h[5;4H[7m_Files:[0m");
+printf("[5;39H[7m_Directories:[0m");
+
+
+for(;;)  /* infinite loop, ends by return; */
+{
+
+wclear(wfiles);wborder(wfiles);wrefresh(wfiles);
+wclear(wdirs);wborder(wdirs);wrefresh(wdirs);
+
+
+f_t=d_t=0;
+d=opendir(pwd);
+while((dummy=readd(d))!=NULL)
+   if(strncmp( 1+strrchr(dummy,'.'),"DIR",3)==0)d_t++;
+   else f_t++;
+closedir(d);
+
+
+free(files);
+free(dirs);
+files=(char**)malloc(f_t*sizeof(char*));
+dirs=(char**)malloc(d_t*sizeof(char*));
+for(ii=0;ii<f_t;ii++)files[ii]=(char*)malloc(80*sizeof(char));
+for(ii=0;ii<d_t;ii++)dirs[ii]=(char*)malloc(40*sizeof(char));
+
+no_of_files=0;
+no_of_dirs=0;
+
+
+
+
+d=opendir(pwd);
+while((dummy=readd(d))!=NULL)
+   if(strncmp(1+strrchr(dummy,'.'),"DIR",3)==0)
+   	{
+   	strcpy(dum,1+strrchr(dummy,']'));
+	lens=strlen(dum)-strlen(strrchr(dum,'.'));
+   	strncpy(dirs[no_of_dirs],dum,lens);
+	dirs[no_of_dirs][lens]='\0';
+   	no_of_dirs++;
+   	}
+   else 
+   	{
+   	sprintf(files[no_of_files],"%s\0",1+strrchr(dummy,']'));
+   	no_of_files++;
+   	}
+closedir(d);
+
+
+wclear(wdirs);
+wborder(wdirs);
+for(ii=0;ii<10;ii++)
+{
+if(ii<no_of_dirs)
+	{
+	wmove(wdirs,ii+1,1);
+	wprintw(wdirs,"%-28s",dirs[ii]);
+	}
+}
+wrefresh(wdirs);
+
+
+start_file=start_dir=0;   /*    file/dir from which display will start  */
+cur_file=cur_dir=0;       /*    file/dir currently highlighted  */
+field=0;   /* 0 files 1 dirs 2 mother dir */
+
+delwin(wait);
+printf("[21;3HPress [1;4mTAB[0m  to change fields");
+printf("[23;3HPress [1mFIND[0m to name new directory");
+printf("[3;4H_%-33s",pwd);
+printf("[3;39H_%-33s",mother_dir(pwd));
+c=1;
+
+
+while((c!=13)&&(c!=FIND))
+   {
+   if(c==9)
+	{
+	if(field==0)
+		{
+		field=1;
+		if(no_of_dirs==0)field=2;
+		}
+	else if(field==1)field=2;
+	else 
+		{
+		field=0;
+		if(no_of_files==0){if(no_of_dirs==0)field=2;else field=1;}
+		}
+	}
+
+   if(field==2)
+	{
+	wrefresh(wfiles);
+	wrefresh(wdirs);
+	printf("[2;39H[7mmother directory[0m");
+	}
+   else if(field==0)
+      {
+      wrefresh(wdirs);
+      printf("[2;39Hmother directory");
+      printf("[22;4H                                                     ");
+      if(no_of_files>0)
+	{
+   	if(c==UP)cur_file--;
+	else if(c==DN)cur_file++;
+	else if(c==PREV)cur_file-=9;
+	else if(c==NEXT)cur_file+=9;
+
+   	if(cur_file<0)cur_file=0;else if(cur_file>=no_of_files)cur_file=no_of_files-1;
+	if(no_of_files<11)start_file=0;
+   	else if(cur_file<start_file)start_file=cur_file;
+	else if(cur_file-9>start_file)start_file=cur_file-9;
+
+	wclear(wfiles);
+	wborder(wfiles);
+	for(ii=0;ii<10;ii++)
+	   {
+	   if(start_file+ii<no_of_files)
+		{
+		if(start_file+ii==cur_file){wmove(wfiles,ii+1,1);wprintw(wfiles,"[7m%-28s[0m",files[start_file+ii]);}
+		else {wmove(wfiles,ii+1,1);wprintw(wfiles,"%-28s",files[start_file+ii]);}
+		}
+	   }
+   	wrefresh(wfiles);
+	wmove(wfiles,cur_file-start_file+1,1);
+	wprintw(wfiles,"%-28s",files[cur_file]);
+   	}
+      }
+   else if(field==1)
+      {
+      wrefresh(wfiles);
+      printf("[2;39Hmother directory");
+      printf("[22;4H                                                     ");
+      if(no_of_dirs>0)
+   	{
+   	if(c==UP)cur_dir--;
+	else if(c==DN)cur_dir++;
+	else if(c==PREV)cur_dir-=9;
+	else if(c==NEXT)cur_dir+=9;
+
+   	if(cur_dir<0)cur_dir=0;else if(cur_dir>=no_of_dirs)cur_dir=no_of_dirs-1;
+	if(no_of_dirs<11)start_dir=0;
+   	else if(cur_dir<start_dir)start_dir=cur_dir;
+	else if(cur_dir>start_dir+9)start_dir=cur_dir-9;
+
+	wclear(wdirs);
+	wborder(wdirs);
+	for(ii=0;ii<10;ii++)
+	   {
+	   if(start_dir+ii<no_of_dirs)
+		{
+		if(start_dir+ii==cur_dir){wmove(wdirs,ii+1,1);wprintw(wdirs,"[7m%-28s[0m",dirs[start_dir+ii]);}
+		else {wmove(wdirs,ii+1,1);wprintw(wdirs,"%-28s",dirs[start_dir+ii]);}
+		}
+	   }
+   	wrefresh(wdirs);
+	wmove(wdirs,cur_dir-start_dir+1,1);
+	wprintw(wdirs,"%-28s",dirs[cur_dir]);
+   	}
+      }
+
+   c=getche();
+   }
+
+
+if(c==13)
+{
+if(field==0)
+   {
+   delwin(wfiles);
+   delwin(wdirs);
+   printf("[?4l");
+   return full_file_name(pwd,files[cur_file]);
+   }
+if(field==1)strcpy(pwd,full_dir_name(pwd,dirs[cur_dir]));
+if(field==2)strcpy(pwd,mother_dir(pwd));
+}
+
+
+if(c==FIND)
+{
+printf("[21;39HEnter directory name:[23;39H");
+scanf("%s",pwd);
+printf("[21;39H                                      ");
+printf("[23;39H                                      ");
+}
+
+
+
+}/* end of for loop*/
+return;
+}
+
+

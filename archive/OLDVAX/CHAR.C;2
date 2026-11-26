@@ -1,0 +1,65 @@
+#include stdio
+
+
+/*
+This program is for obtaining code for the character defn of a pattern,
+which must be input from a file. input file must have 'a' for ON and 
+'.' for OFF.
+*/
+
+main()
+{
+FILE *fpt;
+char c,w[31],fn[20];
+int ii,i,j;
+
+for(ii=0;ii<31;ii++)w[ii]=0;
+
+printf("Enter filename  ");scanf("%s",fn);
+fpt=fopen(fn,"r");
+
+for (ii=0;ii<180;ii++)
+	{
+	c=fgetc(fpt);
+	if(c=='a')printf("›7m ›0m");
+	else if(c=='.')printf(" ");
+	else printf("%c",c);
+	while((c!='.')&&(c!='a'))
+		{
+		c=fgetc(fpt);
+		if(c=='a')printf("›7m ›0m");
+		else if(c=='.')printf(" ");
+		else printf("%c",c);
+		}
+
+
+
+
+	i=ii%15;
+	j=ii/15;
+
+   if(c=='a')
+	{
+	if(j<6)w[i]|=(1<<j);
+	if(j>=6)w[i+16]|=(1<<(j-6));
+	}
+
+	}
+
+fclose(fpt);
+
+for(ii=0;ii<31;ii++)w[ii]+=63;
+	w[15]='/';
+
+
+	printf("1;1;1;15;0;2;12;0{ @"); 
+	printf("%s;œ",w);
+	printf("+ @|\n\n¡\n#6¡\n#3¡\n#4¡");
+
+printf("\n\n(BEnter output filename  ");scanf("%s",fn);
+fpt=fopen(fn,"w");
+fprintf(fpt,"%s",w);
+fclose(fpt);
+
+	}
+

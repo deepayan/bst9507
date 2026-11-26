@@ -1,0 +1,2492 @@
+#include curses
+ 
+FILE *prtout;
+
+WINDOW *prompt;
+
+float **data;
+char **var_names;
+int no_dat;
+int no_var;
+int eff_no_dat;   /*   no of unmasked data  */
+char *mask;
+
+char *dir_name;
+extern char* result_of_browse(char*);
+
+#include "[user.bst9507.headers]wstat.h"
+
+
+void initialise_defaults()
+   {
+   kernel_option=INQ;
+   take_default=DFNO;
+   out_file_opt=OFINQ;
+   }
+
+
+
+void say_prompt(char *s)
+   {
+   wclear(prompt);
+   wmove(prompt,0,0);
+   waddstr(prompt,s);
+   wrefresh(prompt);
+   }
+
+
+
+int choose_kernel(void)
+   {
+   WINDOW *win;
+   char **opt;
+   int k_num,k;
+   int ans,choice;
+
+   if(kernel_option!=INQ)return kernel_option;
+
+   opt=(char**)malloc(7*sizeof(char*));
+   for(k=0;k<7;k++)opt[k]=(char*)malloc(50*sizeof(char));
+
+   win=newwin(9,15,7,8);
+   wborder(win);
+
+
+   strcpy(opt[0],"#Uniform");
+   strcpy(opt[1],"#Triangular");
+   strcpy(opt[2],"#Epanechnikov");
+   strcpy(opt[3],"#Quartic");
+   strcpy(opt[4],"tri#Weight");
+   strcpy(opt[5],"#Cosine");
+   strcpy(opt[6],"#Gaussian");
+
+   ans=choose_option(win,opt,7);
+
+   switch(ans)
+	{
+   	case 'u':case 'U':case 1:k_num=1;break;
+   	case 't':case 'T':case 2:k_num=2;break;
+   	case 'e':case 'E':case 3:k_num=3;break;
+   	case 'q':case 'Q':case 4:k_num=4;break;
+   	case 'w':case 'W':case 5:k_num=5;break;
+   	case 'c':case 'C':case 6:k_num=6;break;
+   	case 'g':case 'G':case 7:k_num=7;break;
+
+	default:k_num=kernel_option;
+	}
+
+   delwin(win);
+   return k_num;
+   } 
+
+
+
+float fk(int k,float x)
+   {
+   switch(k)
+   	{
+   	case 1:if(fabs(x)<1)return .5;
+   	case 2:if(fabs(x)<1)return 1-fabs(x);
+   	case 3:if(fabs(x)<1)return .75*(1-x*x);
+   	case 4:if(fabs(x)<1)return 0.9375*(1-x*x*x*x);
+   	case 5:if(fabs(x)<1)return 35./32*(1-x*x)*(1-x*x)*(1-x*x);
+   	case 6:if(fabs(x)<1)return .7854*cos(1.5708*x);
+   	case 7:return .39894228*exp(-.5*x*x);
+   	}
+   return 0;
+   }
+
+
+
+
+
+
+void standardise(float *a)
+   {
+   float mn,vr;
+   int k;
+   mn=a_mean(a);vr=std_dev(a);
+   for(k=0;k<no_dat;k++)a[k]=(a[k]-mn)/vr;
+   return;
+   }
+
+
+
+init_1(WINDOW *www,char *title,float *a,char *st_a)
+   {
+   mvwaddstr(www,1,1,title);
+   wmove(www,3,1);
+   wprintw(www,"%-20s   %8g   %8g   %8g   %8g",st_a,a[no_dat],a[no_dat+1],a[no_dat+3],a[no_dat+4]);
+   wborder(www);
+   wrefresh(www);
+   }
+
+
+
+init_2(WINDOW *www,char *title,float *a,float *b,char *st_a,char *st_b)
+   {
+   mvwaddstr(www,1,1,title);
+   wmove(www,3,1);
+   wprintw(www,"%-20s   %8g   %8g   %8g   %8g",st_a,a[no_dat],a[no_dat+1],a[no_dat+3],a[no_dat+4]);
+   wmove(www,4,1);
+   wprintw(www,"%-20s   %8g   %8g   %8g   %8g",st_b,b[no_dat],b[no_dat+1],b[no_dat+3],b[no_dat+4]);
+   wborder(www);
+   wrefresh(www);
+   }
+
+
+
+void bivariate_summary( float **d, char**names)
+   {
+   FILE *out;
+   float **covarr;
+   char fname[20];
+   int ans,k,l;
+   WINDOW *bv;
+
+
+   bv=newwin(22,79,1,0);
+   wborder(bv);
+   mvwaddstr(bv,1,1,"BIVARIATE SUMMARY");
+   wrefresh(bv);
+
+
+   covarr=(float**)malloc(no_var*sizeof(float*));
+   for(k=0;k<no_var;k++)covarr[k]=(float*)malloc(no_var*sizeof(float));
+
+   for(k=0;k<no_var;k++)
+   for(l=0;l<no_var;l++)
+	covarr[k][l]=covar(d[k],d[l]);
+
+	for(k=0;k<no_var;k++)
+	   {
+	   wprintw(bv,"\n");
+   	   for(l=0;l<=k;l++)
+		{
+		wprintw(bv,"  %9g", covarr[k][l] );
+		}
+	   }
+
+   wrefresh(bv);
+
+   say_prompt("store eigenvalues and eigenvectors of covar matrix in printable file ? [N]");
+   ans=getche();
+   say_prompt("");
+   if(ans=='y'||ans=='Y')
+	{
+			/*   	say_prompt("Enter output filename : ");
+			   	wscanw(prompt,"%s",fname);
+			   	out=fopen(fname,"w");
+				fclose(out);                            */
+
+	store_jacobi_results_in_file(prtout,covarr,no_var,.0001);
+	}
+
+
+
+
+   ans='n';
+   if(take_default==DFNO && out_file_opt==OFADD)
+	{
+	say_prompt("Want to store the covariance matrix ? [N] ");
+   	ans=getche();
+	say_prompt("");
+	}
+
+
+
+   if((ans=='y')||(ans=='Y'))
+	{
+	fprintf(prtout,"\nCOVARIANCE MATRIX\n");
+   	for(k=0;k<no_var;k++)
+	   {
+	   fprintf(prtout,"\n%-25s  ",var_names[k]);
+   	   for(l=0;l<=k;l++)
+		fprintf(prtout,"  %7.4f",covarr[k][l]);
+	   }
+	}
+
+   wborder(bv);
+   wrefresh(bv);
+
+
+
+	if(out_file_opt==OFADD)ans='y';
+	else if(out_file_opt==OFNOADD)ans='n';
+	if(out_file_opt==OFINQ)
+	{
+	fflush(stdin);
+	say_prompt("Append to printable output file ? [N] ");
+	ans=getche();
+	say_prompt("");
+	}
+	if((ans=='y')||(ans=='Y'))
+		{
+
+		fprintf(prtout,"\n\n Data Summarisation ");
+		fprintf(prtout,"\n\n Sl       Variable             mean        variance \n");
+
+
+	   	for(k=0;k<no_var;k++)
+		   {
+		   fprintf(prtout,"\n %2d  %20s  %12.5f  %12.5f      ",k+1,names[k],a_mean(d[k]),var(d[k]));
+		   }
+
+	   	for(k=0;k<no_var;k++)fprintf(prtout,"%9d",k+1);
+
+	   	for(k=0;k<no_var;k++)
+		   {
+		   fprintf(prtout,"\n  %2d  ",k+1);
+	   	   for(l=0;l<=k;l++)
+fprintf(prtout,"  %8g",covarr[k][l]/ ( std_dev(d[k]) * std_dev(d[l]) ) );
+		   }
+		
+		}
+   	
+   
+
+   say_prompt("Press any key to continue.");
+   wrefresh(bv);
+   fflush(stdin);
+   getche();
+   say_prompt("");
+
+
+   delwin(bv);
+   return;
+   }
+
+
+
+void histogram( float *a, char *st_a)
+   {
+   WINDOW *hh;
+   float min_a,max_a,ran_a,l_a,u_a,r_a;
+   int ans,luh2,luh1;
+   int n_a,cmax,ct;
+   int *freq;
+   int x,y,x1,y1;
+   float xxx,yyy;
+
+   hh=newwin(22,79,1,0);
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+
+   luh2=0;
+   while(luh2==0)
+   {
+   wclear(hh);
+   init_1(hh,"HISTOGRAM",a,st_a);
+
+   n_a=no_dat/10;
+   wmove(hh,7,1);wprintw(hh,"Enter no of classes[%d] : ",n_a);
+   wrefresh(hh);
+   wscanw(hh,"%d",&n_a);
+   say_prompt("Wait");
+   wrefresh(hh);
+
+   freq=(int *)malloc((n_a+1)*sizeof(int));
+
+   for(x=0;x<n_a+1;x++) 
+   	freq[x]=0;
+
+
+   for(x=0;x<no_dat;x++)
+      if(mask[x]==OFF)
+	{
+	ct=(int)((a[x]-(min_a))*(n_a)/(ran_a));
+	freq[ct]++;
+	}
+
+   freq[n_a-1]+=freq[n_a];
+
+   cmax=0;
+
+   wclear(prompt);wmove(prompt,0,0);
+   for(x=0;x<n_a;x++)
+	{
+   	wprintw(prompt," %3d",freq[x]);
+	if(cmax<freq[x])cmax=freq[x];
+	}
+   wrefresh(prompt);
+
+   wclscreen();color=1;
+
+   wmove(hh,9,1);
+   wprintw(hh,"The max graduation in the freq axis is %d .",cmax);
+   wrefresh(hh);
+   ans='n';
+   if(take_default==DFNO)
+	{
+	say_prompt("Do you want to change ? [N]");
+	ans=getche();
+	say_prompt("");
+	}
+
+   if((ans=='y')||(ans=='Y'))
+	{
+	say_prompt("Enter maximum frequency : ");
+	wscanw(prompt,"%d",&cmax);
+	say_prompt("");
+	}
+
+   say_prompt("Wait...");
+
+   xxx=(ix-20)/n_a;yyy=(iy-20)/cmax;
+
+   for(i=0;i<n_a;i++)
+   	{
+   	x1=10+i*xxx;
+   	y1=10+freq[i]*yyy;
+   	line(x1,10,x1+xxx,10);
+   	line(x1+xxx,10,x1+xxx,y1);
+   	line(x1,y1,x1+xxx,y1);
+   	line(x1,10,x1,y1);
+   	}
+
+
+   wdrgraph();
+
+
+   if(out_file_opt==OFADD)ans='y';
+   else if(out_file_opt==OFNOADD)ans='n';
+   if(out_file_opt==OFINQ)
+   {
+   fflush(stdin);
+   say_prompt("Append to printable output file ? [N]");
+   ans=getche();
+   say_prompt("");
+   }
+   if((ans=='y')||(ans=='Y'))
+	{
+	fprintf(prtout,"\n\nHISTOGRAM of    %s \n\nfreq = %d",st_a,cmax);
+	print(prtout);
+	fprintf(prtout,"\n%9.4f",min_a);
+	for(i=0;i<ix/8;i++)fprintf(prtout," ");
+fprintf(prtout,"%9.4f\n\nmean = %12.5f    var = %12.5f    std.dev = %12.5f  \n\n\n",max_a,a_mean(a),var(a),std_dev(a));
+	}
+
+
+
+   ans='n';
+   luh2=1;
+   if(take_default==DFNO)
+	{
+	say_prompt("Do you want another view ? [N]");
+	ans=getche();
+	say_prompt("");
+	}
+
+   if((ans=='y')||(ans=='Y'))
+	{
+	free(freq);
+	luh2=0;
+	}
+
+   } /*end of while luh2*/
+
+   delwin(hh);
+
+   say_prompt("");
+
+   return;
+   } 
+
+
+
+
+
+
+
+void kernel_2(float *a , float *b, char *st_a, char *st_b)
+   {
+   int ans,lke2;
+   int k,x,y,k_num,mm,nn;
+   float **kern,*aa,*bb;
+   float min_a,max_a,ran_a,min_b,max_b,ran_b,h,diff_a,diff_b,d;
+   WINDOW *kk;
+   float l_a,u_a,r_a,l_b,u_b,r_b;
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+   l_b=b[no_dat];
+   u_b=b[no_dat+1];
+   r_b=b[no_dat+2];
+   min_b=b[no_dat+3];
+   max_b=b[no_dat+4];
+   ran_b=b[no_dat+5];
+
+   h=0.1;
+
+   aa=(float*)malloc(no_dat*sizeof(float));
+   bb=(float*)malloc(no_dat*sizeof(float));
+
+   kk=newwin(22,79,1,0);
+
+
+   lke2=0;
+
+   while(lke2==0)
+   {
+   color=1;
+
+   wclear(kk);
+   init_2(kk,"BIVARIATE KERNEL",a,b,st_a,st_b);
+
+   mm=15,nn=15;
+   mvwaddstr(kk,6,2,"Enter no of grid points in variable 1[15] : ");wrefresh(kk); wscanw(kk,"%d",&mm);
+   mvwaddstr(kk,7,2,"Enter no of grid points in variable 2[15] : ");wrefresh(kk); wscanw(kk,"%d",&nn);
+
+   kern=(float **)malloc(mm*sizeof(float *));
+   for(x=0;x<mm;x++)
+   kern[x]=(float *)malloc(nn*sizeof(float));
+
+
+
+   wmove(kk,9,2);
+   wprintw(kk,"The default bandwidth is %8.5f of the range ",h);
+   if(take_default==DFNO)say_prompt("Do you want to enter your own bandwidth ? [N]");
+   wrefresh(kk);
+   ans='n';
+   if(take_default==DFNO)ans=getche();
+
+   if ( (ans=='y') || (ans=='Y'))
+	{
+   	mvwaddstr(kk,9,2,"Enter bandwidth (proportion of range): ");wrefresh(kk);wscanw(kk,"%f",&h);
+   	}
+
+
+   for(x=0;x<no_dat;x++)
+	{
+	aa[x]=(a[x]-min_a)/ran_a;
+	bb[x]=(b[x]-min_b)/ran_b;
+	}
+
+
+   for(x=0;x<mm;x++)
+   for(y=0;y<nn;y++)
+	kern[x][y]=0;
+
+   k_num=choose_kernel();
+
+
+   for(x=0;x<mm;x++)
+   for(y=0;y<nn;y++)
+      for(k=0;k<no_dat;k++)
+	 if(mask[k]==OFF)
+		{
+		d=(x*1./mm-aa[k])*(x*1./mm-aa[k]);
+		d+=((y*1./nn-bb[k])*(y*1./nn-bb[k]));
+		d=sqrt(d);
+		kern[x][y]+=fk(k_num,d/h);
+		}
+
+
+   wplot_graph_2(kk,kern,mm,nn);
+
+   if(take_default==DFNO)
+	{
+	say_prompt("Do you want another view [N] ?");
+	}
+
+   ans='n';
+   lke2=1;
+   if(take_default==DFNO)ans=getche();
+   if((ans=='y')||(ans=='Y'))
+	{
+	free(kern);
+	lke2=0;
+	}
+
+   }                    /*end of while lke2==0*/
+
+   delwin(kk);
+   return;
+   } 
+
+
+
+
+
+
+
+
+
+void kernel(float *a , char *st_a)
+   {
+
+   int ans,lke;
+   int k,x,xx,bin,k_num;
+   float *kern;
+   float hh,min_a,max_a,ran_a,h;
+   WINDOW *kk;
+   float l_a,u_a,r_a;
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+
+   if(ran_a!=(max_a-min_a))printf("\007error");
+   if(r_a!=(u_a-l_a))printf("\007error");
+
+   kk=newwin(22,79,1,0);
+
+   hh=.1;
+
+   kern=(float *)malloc(ix*sizeof(float));
+
+   lke=0;
+   while(lke==0)
+   {
+   color=1;
+
+   wclear(kk);
+   init_1(kk,"KERNEL",a,st_a);
+
+   wmove(kk,5,2);
+   wprintw(kk,"The default bandwidth is %6.3f of data range ",hh);
+   wrefresh(kk);
+   ans='n';
+   if(take_default==DFNO)
+	{
+	say_prompt("Do you want to enter your own bandwidth ? [N]");
+	fflush(stdin);
+	ans=getche();
+	say_prompt("");
+	}
+
+   if ( (ans=='y') || (ans=='Y'))
+	{
+   	mvwaddstr(kk,8,2,"Enter bandwidth : ");wrefresh(kk); wscanw(kk,"%f",&hh);
+   	}
+
+   h = hh*r_a ;   /*  how to enter choice of bandwidth ?  
+                          absolute ? fraction of range ?
+                          fraction of r_a or ran_a ?            */
+
+   for(k=0;k<ix;k++) kern[k]=0;
+
+
+   k_num=choose_kernel();
+
+
+   if (k_num==7)
+   	{
+
+   	for(x=0;x<ix;x++)
+   	{
+   	for(k=0;k<no_dat;k++)
+	   if(mask[k]==OFF)
+   		{
+   		kern[x]+=fk(k_num,(min_a+ran_a*x/ix-a[k])/h);
+   		}
+	kern[x]/=(eff_no_dat*h);
+   	}
+
+   	}
+
+   else
+
+   	{
+
+   	bin=(int)(ix*h/ran_a);
+
+   	for (k=0;k<no_dat;k++)
+	    if(mask[k]==OFF)
+   		{
+   		xx=(int)( ix * (a[k] - min_a  ) / ran_a );
+   		for (x=xx-bin;x<=xx+bin;x++)
+           		if ((x>0)&&(x<ix)) 
+			{
+			kern[x]+=fk(k_num,( min_a + ran_a*x/ix  - a[k]) / h );
+			}
+      		}
+
+   	for (x=0;x<ix;x++)kern[x]/=(eff_no_dat*h);
+	}
+
+
+
+   wplot_graph(kern,ix);
+
+
+
+   if(out_file_opt==OFADD)ans='y';
+   else if(out_file_opt==OFNOADD)ans='n';
+   if(out_file_opt==OFINQ)
+   	{
+	fflush(stdin);
+	say_prompt("Append to printable output file ? [N] ");
+	ans=getche();
+	say_prompt("");
+   	}
+
+   if(ans=='y'||ans=='Y')
+	{
+	fprintf(prtout,"\n\n KERNEL DENSITY ESTIMATE  of  %s \n\n",st_a);
+	fprintf(prtout,"\n1");
+	print(prtout);
+	fprintf(prtout,"\n0");
+	fprintf(prtout,"\n%9.4f",min_a);
+	for(i=0;i<ix/8;i++)fprintf(prtout," ");
+	fprintf(prtout,"%9.4f\n\n",max_a);
+	}
+
+
+   ans='n';
+   lke=1;
+   if(take_default==DFNO)
+   	{
+	fflush(stdin);
+	say_prompt("Do you want another view [N] ? ");
+	ans=getche();
+	say_prompt("");
+   	}
+
+
+   if((ans=='y')||(ans=='Y'))
+	{
+	lke=0;
+	}
+
+   }    /*end of while lke==0*/
+
+   delwin(kk);
+   return;
+   } 
+
+
+
+
+
+
+
+
+void scatter( float *a, float *b, char *st_a, char *st_b)
+   {
+   int k,x,y;
+   int ans;
+   float min_a,min_b,max_a,max_b,ran_a,ran_b;
+   WINDOW *ss;
+   float l_a,u_a,r_a,l_b,u_b,r_b;
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+   l_b=b[no_dat];
+   u_b=b[no_dat+1];
+   r_b=b[no_dat+2];
+   min_b=b[no_dat+3];
+   max_b=b[no_dat+4];
+   ran_b=b[no_dat+5];
+
+
+   ss=newwin(22,79,1,0);
+
+   init_2(ss,"SCATTER PLOT",a,b,st_a,st_b);
+
+   wclscreen();color=1;
+
+   say_prompt("Wait...");
+
+   for (k=0;k<no_dat;k++)
+     if(mask[k]==OFF)
+	{
+	x=(a[k]-min_a)/ran_a*ix;
+	y=(b[k]-min_b)/ran_b*iy;
+	point(x,y);
+	point(x-1,y-1);
+	point(x-1,y);
+	point(x,y-1);
+	}
+
+
+   wdrgraph();
+
+   if(out_file_opt==OFADD)ans='y';
+   else if(out_file_opt==OFNOADD)ans='n';
+   if(out_file_opt==OFINQ)
+   	{
+	fflush(stdin);
+	say_prompt("Append to printable output file ? [N] ");
+	ans=getche();
+	say_prompt("");
+   	}
+
+   if(ans=='y'||ans=='Y')
+	{
+	fprintf(prtout,"\n\n SCATTER PLOT of  x : %s   & y : %s\n\n",st_a,st_b);
+	fprintf(prtout,"\n%9.4f",max_b);
+	print(prtout);
+	fprintf(prtout,"\n%9.4f",min_b);
+	fprintf(prtout,"\n%9.4f",min_a);
+	for(i=0;i<ix/8;i++)fprintf(prtout," ");
+	fprintf(prtout,"%9.4f\n\n",max_a);
+	fprintf(prtout,"\n Correlation coefficient r = %9.4f\n\n",corr(a,b));
+	}
+
+
+   delwin(ss);
+   return;
+   }
+
+
+
+
+
+
+
+
+void kern_regression(float *a ,float *b, char *st_a, char *st_b)
+   {
+					/* regress b on a */
+   int k,x,y,ooy;
+   int ans;
+   float min_a,min_b,max_a,max_b,ran_a,ran_b,l_a,u_a,r_a,l_b,u_b,r_b;
+   int xx,hh,k_num;
+   float *kern_n,*kern_d;
+   float h,fran,jjj;
+   WINDOW *kr;
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+   l_b=b[no_dat];
+   u_b=b[no_dat+1];
+   r_b=b[no_dat+2];
+   min_b=b[no_dat+3];
+   max_b=b[no_dat+4];
+   ran_b=b[no_dat+5];
+
+   wclscreen();color=1;
+
+   kr=newwin(22,79,1,0);
+
+   init_2(kr,"KERNEL REGRESSION",a,b,st_a,st_b);
+
+   kern_n=(float *)malloc(ix*sizeof(float));
+   kern_d=(float *)malloc(ix*sizeof(float));
+
+   h=.1;
+
+   
+   wmove(kr,6,2);
+   wprintw(kr,"The default bandwidth is %6.3f of data range",h);
+
+   wrefresh(kr);
+   ans='n';
+
+   if(take_default==DFNO)
+	{
+	say_prompt("Do you want to enter your own bandwidth ? [N]");
+	fflush(stdin);
+	ans=getche();
+	say_prompt("");
+	}
+
+
+   if ( (ans=='y') || (ans=='Y'))
+	{
+	say_prompt("Enter bandwidth proportion : ");
+	wscanw(prompt,"%f",&h);
+   	}
+
+   say_prompt("");
+
+   h*=r_a;
+   fran = ran_a ;
+
+   for(k=0;k<ix;k++) kern_n[k]=kern_d[k]=0;
+
+
+   k_num=choose_kernel();
+
+   color=1;
+
+   ans='y';
+   if(take_default==DFNO)
+	{
+	say_prompt("Do you want scatter also ? [Y]");
+	fflush(stdin);
+	ans=getche();
+	say_prompt("");
+	}
+
+
+   say_prompt("Wait...");
+
+   if ((ans!='n')&&(ans!='N'))
+   {
+   for (k=0;k<no_dat;k++)
+     if(mask[k]==OFF)
+	{
+	x=(a[k]-min_a)/fran*ix;
+	y=(b[k]-min_b)/ran_b*iy;
+	point(x,y);
+	point(x-1,y-1);
+	point(x-1,y);
+	point(x,y-1);
+	}
+   }
+
+
+
+
+
+   hh=(int)(ix*h/fran);
+   for (k=0;k<no_dat;k++)
+     if(mask[k]==OFF)
+   	{
+   	xx=(int)( ix * (a[k] - min_a  ) / fran );
+   	for (x=xx-hh;x<=xx+hh;x++)
+           if ((x>0)&&(x<ix)) 
+		{
+		jjj=fk(k_num,fabs(  (fran*x/ix + min_a - a[k]) / h  ) );
+		kern_d[x] += jjj;
+		kern_n[x] += (jjj*b[k]);
+		}
+      	}
+
+color=1;
+
+   ooy=( kern_n[0] - min_b)/ran_b*iy;
+
+
+   for(k=1;k<ix;k++) 
+	if(kern_d[k]>0)
+	{
+	kern_n[k]/=kern_d[k];
+	y=( kern_n[k] - min_b)/ran_b*iy;
+	   if(kern_d[k-1]>0)line(k-1,ooy,k,y);
+	   else point(k,y);
+	ooy=y;
+	}
+
+
+   wdrgraph();
+
+
+   if(out_file_opt==OFADD)ans='y';
+   else if(out_file_opt==OFNOADD)ans='n';
+   if(out_file_opt==OFINQ)
+   	{
+	fflush(stdin);
+	say_prompt("Append to printable output file ? [N] ");
+	ans=getche();
+	say_prompt("");
+   	}
+
+   if(ans=='y'||ans=='Y')
+	{
+	fprintf(prtout,"\n\n KERNEL REGRESSION of  y : %s  on  x : %s\n\n",st_b,st_a);
+	fprintf(prtout,"\n%9.4f",max_b);
+	print(prtout);
+	fprintf(prtout,"\n%9.4f",min_b);
+	fprintf(prtout,"\n%9.4f",min_a);
+	for(i=0;i<ix/8;i++)fprintf(prtout," ");
+	fprintf(prtout,"%9.4f\n\n",max_a);
+	}
+
+
+   delwin(kr);
+
+   return;
+   }
+
+
+
+
+
+
+
+void bivariate_histogram( float *a, float *b, char *st_a, char *st_b)
+   {
+   float min_a,min_b,max_a,max_b,ran_a,ran_b,cr,sr,ce,se,angle_rot,angle_elev;
+   int ans,lbh2,lbh1;
+   int n_a,n_b,cmax,ct1,ct2;
+   int **freq;
+   int x,y,xx,yyy;
+   float scale,diff,factor;
+   int  adx,ady;
+   WINDOW *bh;
+   float l_a,u_a,r_a,l_b,u_b,r_b;
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+   l_b=b[no_dat];
+   u_b=b[no_dat+1];
+   r_b=b[no_dat+2];
+   min_b=b[no_dat+3];
+   max_b=b[no_dat+4];
+   ran_b=b[no_dat+5];
+
+   bh=newwin(22,79,1,0);
+
+   lbh2=0;
+   while(lbh2==0)
+   {
+   wclear(bh);
+   init_2(bh,"BIVARIATE HISTOGRAM",a,b,st_a,st_b);
+
+   n_b=n_a=eff_no_dat/10;
+   wmove(bh,6,2);wprintw(bh,"Enter no of classes for variable 1[%d] : ",n_a); wrefresh(bh);wscanw(bh,"%d",&n_a);
+   wmove(bh,7,2);wprintw(bh,"Enter no of classes for variable 2[%d] : ",n_b); wrefresh(bh);wscanw(bh,"%d",&n_b);
+   
+
+   freq=(int **)malloc((n_a+1)*sizeof(int *));
+   for(x=0;x<(n_a+1);x++)
+     freq[x]=(int *)malloc((n_b+1)*sizeof(int));
+
+
+   for(x=0;x<n_a+1;x++) 
+   for(y=0;y<n_b+1;y++) 
+   	freq[x][y]=0;
+
+
+
+   for(x=0;x<no_dat;x++)
+     if(mask[x]==OFF)
+	{
+	ct1=(int)((a[x]-(min_a))*(n_a)/(ran_a));
+	ct2=(int)((b[x]-(min_b))*(n_b)/(ran_b));
+	freq[ct1][ct2]++;
+	}
+
+   for(x=0;x<n_a;x++) freq[x][n_b-1]+=freq[x][n_b];
+   for(x=0;x<n_b;x++) freq[n_a-1][x]+=freq[n_a][x];
+
+
+   freq[n_a-1][n_b-1]+=freq[n_a][n_b];
+
+/*   for(x=0;x<n_a;x++)
+   	{
+   	mvwaddstr(bh,2,2,"\n");
+   	for (y=0;y<n_b;y++) mvwaddstr(bh,2,2,"%3d ",freq[x][y]);
+   	}
+*/
+
+   lbh1=0;
+   while(lbh1==0)
+   {
+   wclscreen();color=1;
+
+   angle_rot=angle_elev=45;
+   ans='y';
+   if(take_default==DFNO)
+   {
+   mvwaddstr(bh,9,2,"Enter the angle of rotation in deg (clockwise)[45] : ");wrefresh(bh);wscanw(bh,"%f",&angle_rot);   
+   mvwaddstr(bh,10,2,"Enter the angle of elevation in deg[45]  : ");wrefresh(bh);wscanw(bh,"%f",&angle_elev);   
+   say_prompt("Do you want perspective projection [Y] ? ");
+   ans=getche();
+   say_prompt("");
+   } 
+
+   angle_rot *= .0174533;
+   angle_elev *= .0174533;
+
+   cr=cos(angle_rot);
+   sr=sin(angle_rot);
+
+   ce=cos(angle_elev);
+   se=sin(angle_elev);
+
+   if((ans=='n')||(ans=='N'))ce=1;
+
+   diff=(iy-20)/(n_b*cr+n_a*sr);
+
+   adx=10;
+   ady=n_a*diff*sr*se+10;
+
+
+   cmax=0;
+   ct1=ct2=0; 
+
+   for (y=0;y<n_b;y++)
+   for (x=0;x<n_a;x++)
+      if(freq[x][y]>0)
+   	if ((yProj(x,y,0,cr,sr,1,se)+freq[x][y])>cmax)
+   		{
+   		cmax=yProj(x,y,0,cr,sr,1,se)+freq[x][y];
+   		ct1=x;
+   		ct2=y;
+   		}
+
+   
+   wmove(bh,12,2);
+   wprintw(bh,"Max freq : %d",freq[ct1][ct2]);
+
+   scale=(iy-40-ady-yProj(ct1,ct2,0,cr,sr,1,se))/freq[ct1][ct2];
+
+   if(take_default==DFNO)say_prompt("Do you want to reduce height [N] ?");
+   wrefresh(bh);
+   ans='n';
+   if(take_default==DFNO)ans=getche();
+   if((ans=='y')||(ans=='Y'))
+	{
+	say_prompt("");
+	mvwaddstr(bh,14,2,"By how much ( enter as a fraction ) ? ");wrefresh(bh);wscanw(bh,"%f",&factor);
+	scale*=factor;
+	}
+
+   say_prompt("Wait...");
+
+   for (y=0;y<n_b;y++)
+   for (x=0;x<n_a;x++)
+   	{
+ 	xx=diff*x;
+   	yyy=diff*(n_b-y);
+ 	column(xx,yyy,scale*freq[x][y],diff,adx,ady,cr,sr,ce,se);
+   	}
+
+
+   wdrgraph();
+
+
+
+   if(out_file_opt==OFADD)ans='y';
+   else if(out_file_opt==OFNOADD)ans='n';
+   if(out_file_opt==OFINQ)
+   	{
+	fflush(stdin);
+	say_prompt("Append to printable output file ? [N] ");
+	ans=getche();
+	say_prompt("");
+   	}
+
+   if(ans=='y'||ans=='Y')
+	{
+	fprintf(prtout,"\n\n BIVARIATE HISTOGRAM of  x : %s   & y : %s\n\n",st_a,st_b);
+	fprintf(prtout,"\n%9.4f",max_b);
+	print(prtout);
+	fprintf(prtout,"\n%9.4f",min_b);
+	fprintf(prtout,"\n%9.4f",min_a);
+	for(i=0;i<ix/8;i++)fprintf(prtout," ");
+	fprintf(prtout,"%9.4f\n\n",max_a);
+	fprintf(prtout,"\n\n Angle of rotation  :",angle_rot/.0174533);
+	fprintf(prtout,"\n\n Angle of elevation :",angle_elev/.0174533);
+	}
+
+
+
+   ans='n';
+   lbh1=1;
+   if(take_default==DFNO)
+	{
+	say_prompt("View from another point ? [N] ");
+	fflush(stdin);
+   	ans=getche();
+	say_prompt("");
+	}
+
+   if((ans=='y')||(ans=='Y'))
+	{
+	lbh1=0;
+	}
+   }      /*end of while lbh1=0*/
+
+
+
+
+   ans='n';
+   lbh2=1;
+   if(take_default==DFNO)
+	{
+	say_prompt("Do you want another view ? [N] ");
+	fflush(stdin);
+   	ans=getche();
+	say_prompt("");
+	}
+
+
+   if((ans=='y')||(ans=='Y'))
+	{
+	free(freq);
+	lbh2=0;
+	}
+
+   }   /*end of while lbh2=0*/
+
+
+   delwin(bh);
+   return;
+   } 
+
+
+
+
+
+void least_square(float *a, float *b, char *st_a, char *st_b)
+   {
+   int k,x,y;
+   int ans;
+   float min_a,min_b,max_a,max_b,ran_a,ran_b;
+   float alpha,beta,corab;
+   WINDOW *ls;
+   float l_a,u_a,r_a,l_b,u_b,r_b;
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+   l_b=b[no_dat];
+   u_b=b[no_dat+1];
+   r_b=b[no_dat+2];
+   min_b=b[no_dat+3];
+   max_b=b[no_dat+4];
+   ran_b=b[no_dat+5];
+
+   ls=newwin(22,79,1,0);
+
+   init_2(ls,"LEAST SQUARE",a,b,st_a,st_b);
+
+   wclscreen();color=1;
+
+   if(take_default==DFNO)say_prompt("Do you want scatter also ? [Y]");
+   wrefresh(ls);
+   ans='y';
+   if(take_default==DFNO)ans=getche();
+
+   say_prompt("Wait...");wrefresh(ls);
+
+   if ((ans!='n')&&(ans!='N'))
+   {
+   for (k=0;k<no_dat;k++)
+     if(mask[k]==OFF)
+	{
+	x=(a[k]-min_a)/ran_a*ix;
+	y=(b[k]-min_b)/ran_b*iy;
+	point(x,y);
+	point(x-1,y-1);
+	point(x,y-1);
+	point(x-1,y);
+	}
+   }
+
+
+   beta=covar(a,b)/var(a);
+   alpha=a_mean(b)-beta*a_mean(a);
+
+   x=iy/ran_b*(alpha-min_b+beta*min_a);
+   y=iy/ran_b*(alpha-min_b+beta*(ran_a+min_a));
+
+   line(0,x,ix,y);
+
+   wmove(ls,9,2);wprintw(ls,"Independent Variable : %s",st_a);
+   wmove(ls,10,2);wprintw(ls,"                  Mean : %f",a_mean(a));
+   wmove(ls,11,2);wprintw(ls,"              Variance : %f",var(a));
+
+   wmove(ls,12,2);wprintw(ls,"  Dependent Variable : %s",st_b);
+   wmove(ls,13,2);wprintw(ls,"                  Mean : %f",a_mean(b));
+   wmove(ls,14,2);wprintw(ls,"              Variance : %f",var(b));
+
+   wmove(ls,15,2);wprintw(ls,"          Covariance : %f",covar(a,b));
+   wmove(ls,16,2);wprintw(ls,"     Estimated alpha : %f",alpha);
+   wmove(ls,17,2);wprintw(ls,"       Estimated beta  : %f",beta);
+
+   corab=corr(a,b);
+
+   wmove(ls,18,2);wprintw(ls,"        Correlation : %f",corab);
+   wmove(ls,19,2);wprintw(ls,"Correlation squared : %f",corab*corab);
+
+   wrefresh(ls);
+
+   wdrgraph();
+
+
+   if(out_file_opt==OFADD)ans='y';
+   else if(out_file_opt==OFNOADD)ans='n';
+   if(out_file_opt==OFINQ)
+   	{
+	fflush(stdin);
+	say_prompt("Append to printable output file ? [N] ");
+	ans=getche();
+	say_prompt("");
+   	}
+   if((ans=='y')||(ans=='Y'))
+	{
+	fprintf(prtout," OLS REGRESSION of  y : %s   on   x : %s",st_b,st_a);
+	fprintf(prtout,"%9.4f",max_b);
+	print(prtout);
+	fprintf(prtout,"%9.4f",min_b);
+	fprintf(prtout,"%9.4f",min_a);
+	for(i=0;i<ix/8;i++)fprintf(prtout," ");
+	fprintf(prtout,"%9.4f",max_a);
+	fprintf(prtout,"Independent Variable : %s",st_a);
+	fprintf(prtout,"                  Mean : %f",a_mean(a));
+	fprintf(prtout,"              Variance : %f",var(a));
+
+	fprintf(prtout,"  Dependent Variable : %s",st_b);
+	fprintf(prtout,"                  Mean : %f",a_mean(b));
+	fprintf(prtout,"              Variance : %f",var(b));
+
+	fprintf(prtout,"          Covariance : %f",covar(a,b));
+	fprintf(prtout,"     Estimated alpha : %f",alpha);
+	fprintf(prtout,"     Estimated beta  : %f",beta);
+
+	fprintf(prtout,"        Correlation : %f",corab);
+	fprintf(prtout,"Correlation squared : %f",corab*corab);
+	}
+
+   delwin(ls);
+   return;
+   }
+   
+
+
+
+
+
+void  kwixort(float **a,int nvar,int base,int first,int last)
+   {
+   int right,left;
+   int index,ct;
+   float temp;
+
+   index=1;
+
+   if(first>=last)return;
+   left=first+1;right=last;
+    
+   while(index==1)
+   	{
+   	while(a[base][left]<=a[base][first]&&left<=last){left++;}
+   	while(a[base][right]>a[base][first]&&right>=first){right--;} 
+   
+   	if(left>right)index=0;
+   	else 
+   	   {
+	   for(ct=0;ct<nvar;ct++)
+		{
+		temp=a[ct][left];
+		a[ct][left]=a[ct][right];
+		a[ct][right]=temp;
+		}
+   	   }
+   	}
+
+
+
+   for(ct=0;ct<nvar;ct++)
+	{
+	temp=a[ct][first];
+	a[ct][first]=a[ct][right];
+	a[ct][right]=temp;
+	}
+
+
+   kwixort(a,nvar,base,first,right-1);
+   kwixort(a,nvar,base,left,last);
+   return;
+   }
+
+
+
+
+void loc_lin(float *a, float *b, char *st_a, char *st_b)
+   {
+					/* regress b on a */
+   int k,x,y,ooy;
+   int ans;
+   float min_a,min_b,max_a,max_b,ran_a,ran_b;
+   int k_num;
+   float *kern_r;
+   float h,fran,jjj,sk,skx,skxx,sky,skxy,k_k,temp;
+   WINDOW *ll;
+   float l_a,u_a,r_a,l_b,u_b,r_b;
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+   l_b=b[no_dat];
+   u_b=b[no_dat+1];
+   r_b=b[no_dat+2];
+   min_b=b[no_dat+3];
+   max_b=b[no_dat+4];
+   ran_b=b[no_dat+5];
+
+   wclscreen();color=1;
+
+   ll=newwin(22,79,1,0);
+
+   init_2(ll,"LOCALLY LINEAR KERNEL REGRESSION",a,b,st_a,st_b);
+
+   kern_r=(float *)malloc(ix*sizeof(float));
+
+   h=ran_a*.1;
+
+   wmove(ll,7,2);wprintw(ll,"The range of the independent variable is %12.5f",ran_a);
+   mvwaddstr(ll,8,2,"The default bandwidth is .1 of range .");
+   if(take_default==DFNO)say_prompt("Do you want to enter your own bandwidth ? [N]");
+
+
+   wrefresh(ll);
+   ans='n';
+   if(take_default==DFNO)ans=getche();
+   say_prompt("");
+   if ( (ans=='y') || (ans=='Y'))
+	{
+   	mvwaddstr(ll,10,2,"Enter bandwidth proportion : "); wrefresh(ll);wscanw(ll,"%f",&h);
+   	}
+
+   h*=r_a;
+   fran = ran_a ;
+
+   for(k=0;k<ix;k++) kern_r[k]=0;
+
+
+   k_num=choose_kernel();
+
+color=1;
+
+
+   if(take_default==DFNO)say_prompt("Do you want scatter also ? [Y]");
+   wrefresh(ll);
+   ans='y';
+   if(take_default==DFNO)ans=getche();
+
+   say_prompt("Wait...");
+
+   if ((ans!='n')&&(ans!='N'))
+   {
+   for (k=0;k<no_dat;k++)
+     if(mask[k]==OFF)
+	{
+	x=(a[k]-min_a)/fran*ix;
+	y=(b[k]-min_b)/ran_b*iy;
+	point(x,y);
+	point(x-1,y-1);
+	point(x-1,y);
+	point(x,y-1);
+	}
+   }
+
+   for (x=0;x<ix;x++)kern_r[x]=0;
+
+
+   for (x=0;x<ix;x++)
+   	{
+   	jjj = min_a + x * fran / ix ;
+
+	temp=sk=skx=skxx=sky=skxy=0;
+	for(k=0;k<no_dat;k++)
+    	if (    (mask[k]==OFF)   &&   (fabs( (a[k]-jjj)/h ) < 1.0) )
+   		{
+   		k_k=fk(k_num,fabs( (a[k]-jjj)/h ));
+   		sk+=k_k;
+   		skx+=k_k*a[k];
+   		skxx+=k_k*a[k]*a[k];
+   		sky+=k_k*b[k];
+   		skxy+=k_k*a[k]*b[k];
+   		}
+
+	temp=( (skx-jjj*sk)*skx - sk*(skxx-jjj*skx) );
+
+	if(fabs(temp)<0.000001) kern_r[x]=0; else kern_r[x]= ( (skx-jjj*sk)*skxy - sky*(skxx-jjj*skx) ) / temp ;
+   	}
+
+
+color=1;
+
+   ooy=( kern_r[0] - min_b) / ran_b * iy;
+
+   for(k=1;k<ix;k++)
+	if(kern_r[k]!=0)
+	{
+	y = ( kern_r[k] - min_b)/ran_b*iy;
+	   if(kern_r[k-1]!=0)line(k-1,ooy,k,y);
+	   else point(k,y);
+	ooy=y;
+	}
+
+   wdrgraph();
+   say_prompt("");
+
+   delwin(ll);
+   return;
+   }
+
+
+
+
+
+void scatter_join(float *a ,float *b, char *st_a, char *st_b)
+   {
+   int k,x,y,oox,ooy;
+   int ans,in;
+   float min_a,min_b,max_a,max_b,ran_a,ran_b;
+   float **u;
+   WINDOW *sj;
+   float l_a,u_a,r_a,l_b,u_b,r_b;
+
+   l_a=a[no_dat];
+   u_a=a[no_dat+1];
+   r_a=a[no_dat+2];
+   min_a=a[no_dat+3];
+   max_a=a[no_dat+4];
+   ran_a=a[no_dat+5];
+   l_b=b[no_dat];
+   u_b=b[no_dat+1];
+   r_b=b[no_dat+2];
+   min_b=b[no_dat+3];
+   max_b=b[no_dat+4];
+   ran_b=b[no_dat+5];
+
+
+   u=(float**)malloc(2*sizeof(float*));
+   u[0]=(float*)malloc(eff_no_dat*sizeof(float));
+   u[1]=(float*)malloc(eff_no_dat*sizeof(float));
+
+   in=0;
+   for(k=0;k<no_dat;k++)
+     if(mask[k]==OFF)
+	{
+	u[0][in]=a[k];
+	u[1][in]=b[k];
+	in++;
+	}
+
+
+   sj=newwin(22,79,1,0);
+
+   init_2(sj,"SCATTER PLOT-JOINED",a,b,st_a,st_b);
+
+   wclscreen();
+
+   color=1;
+
+   ran_a=max_a-min_a;
+   ran_b=max_b-min_b;
+
+   say_prompt("Wait...");
+   wrefresh(sj);
+
+   kwixort(u,2,0,0,eff_no_dat-1);
+
+   oox=( u[0][0] - min_a) / ran_a * ix;
+   ooy=( u[1][0] - min_b) / ran_b * iy;
+
+   for(k=1;k<eff_no_dat;k++)
+	{
+	x= ( u[0][k] - min_a) / ran_a * ix;
+	y= ( u[1][k] - min_b) / ran_b * iy;
+	   line(oox,ooy,x,y);
+	ooy=y;
+	oox=x;
+	}
+
+
+   wdrgraph();
+
+
+
+   if(out_file_opt==OFADD)ans='y';
+   else if(out_file_opt==OFNOADD)ans='n';
+   if(out_file_opt==OFINQ)
+   	{
+	fflush(stdin);
+	say_prompt("Append to printable output file ? [N] ");
+	ans=getche();
+	say_prompt("");
+   	}
+   if((ans=='y')||(ans=='Y'))
+	{
+	fprintf(prtout,"\n\n Variable on y_axis  : %s  ",st_b);
+	fprintf(prtout,"\n%9.4f",max_b);
+	print(prtout);
+	fprintf(prtout,"\n%9.4f",min_b);
+	fprintf(prtout,"\n%9.4f",min_a);
+	for(i=0;i<ix/8-8;i++)fprintf(prtout," ");
+	fprintf(prtout,"  %9.4f\n\n",max_a);
+	fprintf(prtout,"\n\n Variable on x_axis  : %s  ",st_a);
+	}
+
+
+   delwin(sj);
+   return;
+   }
+
+
+
+
+
+
+
+
+
+void modify_setup(void)
+   {
+   WINDOW *ms;
+   int ans1,ans,correct,k;
+   char **opt,**opt1,**opt2,**opt3,**opt4;
+
+   opt=(char**)malloc(7*sizeof(char*));
+   opt1=(char**)malloc(9*sizeof(char*));
+   opt2=(char**)malloc(4*sizeof(char*));
+   opt3=(char**)malloc(3*sizeof(char*));
+   opt4=(char**)malloc(3*sizeof(char*));
+
+   for(k=0;k<7;k++)opt[k] =(char*)malloc(50*sizeof(char));
+   for(k=0;k<9;k++)opt1[k]=(char*)malloc(50*sizeof(char));
+   for(k=0;k<4;k++)opt2[k]=(char*)malloc(50*sizeof(char));
+   for(k=0;k<3;k++)opt3[k]=(char*)malloc(50*sizeof(char));
+   for(k=0;k<3;k++)opt4[k]=(char*)malloc(50*sizeof(char));
+
+   ms=newwin(22,79,1,0);
+   wborder(ms);
+
+   strcpy(opt[0],"Change #Grafix screen size");
+   strcpy(opt[1],"Change #Size of screen grafix window");
+   strcpy(opt[2],"Change choice of #Kernel");
+   strcpy(opt[3],"Change output #File operation mode");
+   strcpy(opt[4],"Change #Default mode");
+   strcpy(opt[5],"Enable/disable #Overlap of pictures");
+   strcpy(opt[6],"e#Xit");
+
+   strcpy(opt1[0],"#Retain current choice");
+   strcpy(opt1[1],"#Uniform");
+   strcpy(opt1[2],"#Triangular");
+   strcpy(opt1[3],"#Epanechnikov");
+   strcpy(opt1[4],"#Quartic");
+   strcpy(opt1[5],"tri#Weight");
+   strcpy(opt1[6],"#Cosine");
+   strcpy(opt1[7],"#Gaussian");
+   strcpy(opt1[8],"#Inquire from user");
+
+   strcpy(opt2[0],"#Retain current choice");
+   strcpy(opt2[1],"#Add everything");
+   strcpy(opt2[2],"add #Nothing");
+   strcpy(opt2[3],"#Inquire from user");
+
+   strcpy(opt3[0],"#Retain current choice");
+   strcpy(opt3[1],"#Take default option without prompting");
+   strcpy(opt3[2],"#Inquire from user");
+
+   strcpy(opt4[0],"#Retain current choice");
+   strcpy(opt4[1],"#Always clear graphics screen");
+   strcpy(opt4[2],"#Inquire from user");
+
+
+
+
+
+ans=0;
+while((ans!='x')&&(ans!='X'))
+   {
+   ans=choose_option(ms,opt,7);
+
+   switch(ans)
+   	{
+   	case 'g':case 'G':
+   	wclear(ms);wborder(ms);
+   	mvwaddstr(ms,2,2,"Changing size of main graphics screen");
+   	wmove(ms,4,2);wprintw(ms,"Current grafix screen width  : %d",ix);
+   	wmove(ms,5,2);wprintw(ms,"Current grafix screen height : %d",iy);
+   	wrefresh(ms);
+   	re_initgraph();
+   	break;
+
+   	case 's':case 'S':
+   	correct=0;
+   while(correct==0)
+   	{
+   	wclear(ms);wborder(ms);
+   	mvwaddstr(ms,2,2,"Changing size of display window");
+
+   	wmove(ms,4,2);wprintw(ms,"Current grafix screen width  : %d",ix);
+   	wmove(ms,5,2);wprintw(ms,"Current grafix screen height : %d",iy);
+   	wmove(ms,7,2);wprintw(ms,"Current display window x_length : %d",w_lenx);
+   	wmove(ms,8,2);wprintw(ms,"Current display window y_length : %d",w_leny);
+   	wmove(ms,9,2);wprintw(ms,"Current display window x_start : %d",w_begx);
+   	wmove(ms,10,2);wprintw(ms,"Current display window y_start : %d",w_begy);
+
+   	mvwaddstr(ms,12,2,"Note : x_len + x_start must be less than 75.");
+   	mvwaddstr(ms,13,2,"       y_len + y_start must be less than 22.");
+
+
+   	wmove(ms,15,2);wprintw(ms,"Enter new display window x_length : ");wrefresh(ms);wscanw(ms,"%d",&w_lenx);
+   	wmove(ms,16,2);wprintw(ms,"Enter new display window y_length : ");wrefresh(ms);wscanw(ms,"%d",&w_leny);
+   	wmove(ms,17,2);wprintw(ms,"Enter new display window x_start : ");wrefresh(ms);wscanw(ms,"%d",&w_begx);
+   	wmove(ms,18,2);wprintw(ms,"Enter new display window y_start : ");wrefresh(ms);wscanw(ms,"%d",&w_begy);
+
+
+   	if(  (w_lenx>0) && (w_leny>0) && (w_begx>0) && (w_begy>0) && (w_lenx+w_begx<75) && (w_leny+w_begy<22) )correct=1;
+   	}/*end of while*/
+   	break;
+
+
+   	case 'k':case 'K':
+   	wclear(ms);wborder(ms);
+
+	say_prompt("Enter your choice");
+	ans1=choose_option(ms,opt1,9);
+	say_prompt("");
+
+   	if((ans1=='u')||(ans1=='U'))kernel_option=UNI;
+   	else if((ans1=='t')||(ans1=='T'))kernel_option=TRI;
+   	else if((ans1=='e')||(ans1=='E'))kernel_option=EPA;
+   	else if((ans1=='q')||(ans1=='Q'))kernel_option=QUA;
+   	else if((ans1=='w')||(ans1=='W'))kernel_option=TRW;
+   	else if((ans1=='c')||(ans1=='C'))kernel_option=COS;
+   	else if((ans1=='g')||(ans1=='G'))kernel_option=GAU;
+   	else if((ans1=='i')||(ans1=='I'))kernel_option=INQ;
+
+   	break;
+
+   	case 'f':case 'F':
+
+   	wclear(ms);wborder(ms);
+
+	say_prompt("You can append outputs to a file( named at the start ).");
+	ans1=choose_option(ms,opt2,4);
+	say_prompt("");
+
+   	if((ans1=='a')||(ans1=='A'))out_file_opt=OFADD;
+   	else if((ans1=='n')||(ans1=='N'))out_file_opt=OFNOADD;
+   	else if((ans1=='i')||(ans1=='I'))out_file_opt=OFINQ;
+
+   	break;
+
+   	case 'd':case 'D':
+
+
+
+
+   	wclear(ms);wborder(ms);
+
+	say_prompt("most choices have a default option(chosen by return key)");
+	ans1=choose_option(ms,opt3,3);
+	say_prompt("");
+
+   	if((ans1=='t')||(ans1=='T'))default_mode=take_default=DFYES;
+   	else if((ans1=='i')||(ans1=='I'))default_mode=take_default=DFNO;
+
+   	break;
+
+   	case 'o':case 'O':
+
+   	wclear(ms);wborder(ms);
+
+	say_prompt("you have the option of superimposing graphics outputs");
+	ans1=choose_option(ms,opt4,3);
+	say_prompt("");
+
+   	if((ans1=='a')||(ans1=='A'))sclr_mode=CLALW;
+   	else if((ans1=='i')||(ans1=='I'))sclr_mode=CLINQ;
+
+   	break;
+
+   	}
+
+   }
+
+   delwin(ms);
+   return;
+   }
+
+
+
+
+
+
+
+void new_variables()
+   {
+   WINDOW *nv;
+   int ans1,ans,ct,j1,j2;
+   float mean,var,k,aaa,bbb,ccc;
+   char **b1,**b2,**b3;
+
+   b1=(char**)malloc(5*sizeof(char*));
+   b2=(char**)malloc(5*sizeof(char*));
+   b3=(char**)malloc(19*sizeof(char*));
+
+   for(ct=0;ct<5;ct++)b1[ct]=(char*)malloc(40*sizeof(char));
+   for(ct=0;ct<5;ct++)b2[ct]=(char*)malloc(40*sizeof(char));
+   for(ct=0;ct<19;ct++)b3[ct]=(char*)malloc(40*sizeof(char));
+
+   strcpy(b1[0],"#Simulate new variables");
+   strcpy(b1[1],"#Copy existing variable");
+   strcpy(b1[2],"#Transform existing variable");
+   strcpy(b1[3],"#Generate 'serial_no' variable");
+   strcpy(b1[4],"e#Xit");
+
+   strcpy(b2[0],"#Normal");
+   strcpy(b2[1],"#Cauchy");
+   strcpy(b2[2],"#Exponential");
+   strcpy(b2[3],"#Binomial");
+   strcpy(b2[4],"e#Xit");
+
+   strcpy(b3[0],"#Add constant");
+   strcpy(b3[1],"#Multiply by Constant");
+   strcpy(b3[2],"Add another #Variable");
+   strcpy(b3[3],"M#ultiply by another Variable");
+   strcpy(b3[4],"#Exponentiate");
+   strcpy(b3[5],"#Sin");
+   strcpy(b3[6],"#Cos");
+   strcpy(b3[7],"#Tan");
+   strcpy(b3[8],"S#in-inv");
+   strcpy(b3[9],"C#os-inv");
+   strcpy(b3[10],"Ta#n-inv");
+   strcpy(b3[11],"#ln (log e)");
+   strcpy(b3[12],"lo#g");
+   strcpy(b3[13],"constant to the #power variable");
+   strcpy(b3[14],"variable to the po#wer constant");
+   strcpy(b3[15],"#Box-cox (parameter <> 0)  ");
+   strcpy(b3[16],"standardi#ze");
+   strcpy(b3[17],"map to inte#rval [a,b]");
+
+   strcpy(b3[18],"e#Xit ");
+
+
+   nv=newwin(22,79,1,0);
+   wborder(nv);
+
+
+   ans=0;
+   while((ans!='X')&&(ans!='x'))
+   {
+   if(no_var>=max_var){delwin(nv);return;}
+   wclear(nv);wborder(nv);
+
+   ans=choose_option(nv,b1,5);
+
+   switch(ans)
+   	{
+   	case 's':case 'S':
+
+	ans1=0;
+	while((ans1!='X')&&(ans1!='x'))
+	{
+
+   	ans1=choose_option(nv,b2,5);
+
+   	switch(ans1)
+   	   {
+   	   case 'n':case 'N':
+   	   increment_no_var();
+   	   mvwaddstr(nv,18,2,"                             ");
+   	   mvwaddstr(nv,11,2,"Normal");
+   	   mean=0;var=1;
+   	   mvwaddstr(nv,13,2,"Enter mean[0],var[1]:");
+	   wrefresh(nv);
+   	   wscanw(nv,"%f%f",&mean,&var);
+   	   for(ct=0;ct<no_dat;ct++)data[no_var-1][ct]=normal(mean,var);
+   	   minmax(data[no_var-1]);
+	   sprintf(var_names[no_var-1],"normal(%g,%g)_%d",mean,var,no_var);
+   	   break;
+
+   	   case 'c':case 'C':
+   	   increment_no_var();
+   	   mvwaddstr(nv,18,2,"                             ");
+   	   mvwaddstr(nv,11,2,"Cauchy");
+   	   mean=0;
+   	   mvwaddstr(nv,13,2,"Enter location[0]:");
+	   wrefresh(nv);
+   	   wscanw(nv,"%f",&mean);
+   	   for(ct=0;ct<no_dat;ct++)data[no_var-1][ct]=cauchy(mean);
+   	   minmax(data[no_var-1]);
+	   sprintf(var_names[no_var-1],"cauchy(%g)_%d",mean,no_var);
+   	   break;
+
+   	   case 'e':case 'E':
+   	   increment_no_var();
+   	   mvwaddstr(nv,18,2,"                             ");
+   	   mvwaddstr(nv,11,2,"Exponential");
+   	   mean=1;
+   	   mvwaddstr(nv,13,2,"Enter parameter[1]:");
+	   wrefresh(nv);
+   	   wscanw(nv,"%f",&mean);
+   	   for(ct=0;ct<no_dat;ct++)data[no_var-1][ct]=expon(mean);
+   	   minmax(data[no_var-1]);
+	   sprintf(var_names[no_var-1],"exponential(%g)_%d",mean,no_var);
+   	   break;
+
+   	   case 'b':case 'B':
+   	   increment_no_var();
+   	   mvwaddstr(nv,18,2,"                             ");
+   	   mvwaddstr(nv,11,2,"Binomial");
+   	   mean=10;var=.5;
+   	   mvwaddstr(nv,13,2,"Enter n[10],p[.5]:");
+	   wrefresh(nv);
+   	   wscanw(nv,"%f%f",&mean,&var);
+   	   for(ct=0;ct<no_dat;ct++)data[no_var-1][ct]=bin(mean,var);
+   	   minmax(data[no_var-1]);
+	   sprintf(var_names[no_var-1],"binomial(%g,%g)_%d",mean,var,no_var);
+   	   break;
+
+   	   }
+
+	}
+   	break;
+
+
+   	case 'c':case 'C':
+
+   	wclear(nv);wborder(nv);
+	wrefresh(nv);
+   	say_prompt("Copying existing variable");
+
+	j1=choose_long(var_names,no_var,28);
+	increment_no_var();
+	for(ct=0;ct<no_dat;ct++)data[no_var-1][ct]=data[j1][ct];
+	minmax(data[no_var-1]);
+	sprintf(var_names[no_var-1],"%s_%d",var_names[j1],no_var);
+
+	break;
+
+
+   	case 'g':case 'G':
+
+   	wclear(nv);wborder(nv);
+	wrefresh(nv);
+   	say_prompt("generating 'serial_no'");
+
+	increment_no_var();
+	for(ct=0;ct<no_dat;ct++)data[no_var-1][ct]=ct+1;
+	minmax(data[no_var-1]);
+	sprintf(var_names[no_var-1],"serial_no");
+
+	break;
+
+
+   	case 't':case 'T':
+
+   	wclear(nv);wborder(nv);
+   	mvwaddstr(nv,2,2,"Transforming existing variable");
+	wrefresh(nv);
+
+	j1=choose_long(var_names,no_var,28);
+
+
+	ans1=0;
+	while((ans1!='X')&&(ans1!='x'))
+	{
+
+   	ans1=choose_option(nv,b3,19);
+	wclear(nv);wborder(nv);wrefresh(nv);
+	wmove(nv,2,2);
+
+   	switch(ans1)
+   	   {
+   	   case 'a':case 'A': waddstr(nv,"Enter constant : ");
+			      wscanw(nv,"%f",&k);
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]+=k;
+			      break;
+
+   	   case 'm':case 'M': waddstr(nv,"Enter constant : ");
+			      wscanw(nv,"%f",&k);
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]*=k;
+			      break;
+
+   	   case 'v':case 'V': waddstr(nv,"choose variable");
+			      j2=choose_long(var_names,no_var,28);
+			      mvwaddstr(nv,4,2,"Enter coefficient : ");
+			      wscanw(nv,"%f",&k);
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]+=(k*data[j2][ct]);
+			      break;
+
+   	   case 'u':case 'U': waddstr(nv,"choose variable");
+			      j2=choose_long(var_names,no_var,28);
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]*=data[j2][ct];
+			      break;
+
+   	   case 'e':case 'E': for(ct=0;ct<no_dat;ct++)data[j1][ct]=exp(data[j1][ct]);
+			      break;
+
+   	   case 's':case 'S': for(ct=0;ct<no_dat;ct++)data[j1][ct]=sin(data[j1][ct]);
+			      break;
+
+   	   case 'c':case 'C': for(ct=0;ct<no_dat;ct++)data[j1][ct]=cos(data[j1][ct]);
+			      break;
+
+   	   case 't':case 'T': for(ct=0;ct<no_dat;ct++)data[j1][ct]=tan(data[j1][ct]);
+			      break;
+
+   	   case 'i':case 'I': j2=0;   /* j2 here used as TRUE/FALSE indicator */
+			      for(ct=0;ct<no_dat,j2==0;ct++)if((data[j1][ct]<-1)||(data[j1][ct]>1))j2=1;
+			      if(j2==1){waddstr(nv,"data not in [-1,1]");break;}
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]=asin(data[j1][ct]);
+			      break;
+
+   	   case 'o':case 'O': j2=0;   /* j2 here used as TRUE/FALSE indicator */
+			      for(ct=0;ct<no_dat,j2==0;ct++)if((data[j1][ct]<-1)||(data[j1][ct]>1))j2=1;
+			      if(j2==1){waddstr(nv,"data not in [-1,1]");break;}
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]=acos(data[j1][ct]);
+			      break;
+
+   	   case 'n':case 'N': for(ct=0;ct<no_dat;ct++)data[j1][ct]=atan(data[j1][ct]);
+			      break;
+
+   	   case 'l':case 'L': for(ct=0;ct<no_dat;ct++)data[j1][ct]=log(data[j1][ct]);
+			      break;
+
+   	   case 'g':case 'G': for(ct=0;ct<no_dat;ct++)data[j1][ct]=log10(data[j1][ct]);
+			      break;
+
+   	   case 'p':case 'P': waddstr(nv,"Enter constant : ");
+			      wscanw(nv,"%f",&k);
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]=pow(k,data[j1][ct]);
+			      break;
+
+   	   case 'w':case 'W': waddstr(nv,"Enter constant : ");
+			      wscanw(nv,"%f",&k);
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]=pow(data[j1][ct],k);
+			      break;
+
+   	   case 'b':case 'B': waddstr(nv,"Enter constant : ");
+			      wscanw(nv,"%f",&k);
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]=(pow(data[j1][ct],k)-1)/k;
+			      break;
+
+   	   case 'z':case 'Z': mean=a_mean(data[j1]);var=std_dev(data[j1]);
+			      for(ct=0;ct<no_dat;ct++)data[j1][ct]=(data[j1][ct]-mean)/var;
+			      break;
+
+   	   case 'r':case 'R': waddstr(nv,"Enter a,b : ");
+			      wscanw(nv,"%f%f",&aaa,&bbb);
+			      ccc=bbb-aaa;
+			      bbb=data[j1][no_var+4]-data[j1][no_var+3];
+
+	      for(ct=0;ct<no_dat;ct++)
+data[j1][ct]=aaa+ccc*(data[j1][ct]-data[j1][no_var+3])/bbb;
+
+			      break;
+
+	   }
+
+	minmax(data[j1]);
+
+	}
+
+	break;
+
+   	}
+
+   }
+
+
+
+   delwin(nv);
+   }
+
+
+
+
+void increment_no_var()
+   {
+   no_var++;
+   data[no_var-1]=(float*)malloc((no_dat+6)*sizeof(float));
+   var_names[no_var-1]=(char*)malloc(20*sizeof(char));
+
+   sprintf(var_names[no_var-1],"simulated_%d",no_var);
+   }
+
+
+
+
+void minmax(float *a)
+   {
+   int i1;
+   float add;
+
+   a[no_dat]=a[no_dat+1]=a[1];
+   for(i1=0;i1<no_dat;i1++)
+   	{
+   	if(a[i1]<a[no_dat])a[no_dat]=a[i1];
+	else if(a[i1]>a[no_dat+1])a[no_dat+1]=a[i1];
+	}
+
+   a[no_dat+2]=a[no_dat+1]-a[no_dat];
+
+   add=a[no_dat+2]/10.;
+
+   a[no_dat+3]=a[no_dat]-add;
+   a[no_dat+4]=a[no_dat+1]+add;
+   a[no_dat+5]=a[no_dat+2]+2*add;
+   }
+
+
+
+
+void set_range(void)
+   {
+   char **list;
+   int k,ans;
+   WINDOW *rr;
+
+   list=(char**)malloc((no_var+1)*sizeof(char*));
+   for(k=0;k<no_var;k++)
+   	{
+   	list[k+1]=(char*)malloc(80*sizeof(char));
+   	sprintf(list[k+1],"%-15s %8g %8g %8g %8g",var_names[k],data[k][no_dat],data[k][no_dat+1],data[k][no_dat+3],data[k][no_dat+4]);
+   	}
+
+   list[0]=(char*)malloc(80*sizeof(char));
+   sprintf(list[0],"EXIT");
+
+   while( (ans=choose_long(list,no_var+1,55))  !=  0)
+   	{
+   	ans--;
+   	rr=newwin(5,70,18,2);
+	wmove(rr,1,0);
+	waddstr(rr,"  minimum     : ");
+	wprintw(rr,"%8g",data[ans][no_dat]);
+	waddstr(rr,"  maximum     : ");
+	wprintw(rr,"%8g",data[ans][no_dat+1]);
+
+	wmove(rr,2,0);
+	waddstr(rr," current lower bound : ");
+	wsetattr(rr,_BOLD);
+	wprintw(rr,"%8g",data[ans][no_dat+3]);
+	wclrattr(rr,_BOLD);
+
+	waddstr(rr,"  current upper bound : ");
+	wsetattr(rr,_BOLD);
+	wprintw(rr,"%8g",data[ans][no_dat+4]);
+	wclrattr(rr,_BOLD);
+
+   	mvwaddstr(rr,3,0,"Enter new bounds : ");
+	wrefresh(rr);
+   	wscanw(rr,"%f%f",&data[ans][no_dat+3],&data[ans][no_dat+4]);
+   	data[ans][no_dat+5]=data[ans][no_dat+4]-data[ans][no_dat+3];
+   	delwin(rr);
+
+   	k=ans;
+	sprintf(list[k+1],"%-15s %8g %8g %8g %8g",var_names[k],data[k][no_dat],data[k][no_dat+1],data[k][no_dat+3],data[k][no_dat+4]);
+   	}
+
+   }
+
+
+
+void set_mask(void)
+   {
+   char **b1;
+   int k,ans;
+   WINDOW *mm;
+
+   mm=newwin(22,79,1,0);
+
+
+   b1=(char**)malloc(4*sizeof(char*));
+   for(k=0;k<4;k++)b1[k]=(char*)malloc(40*sizeof(char));
+
+   strcpy(b1[0],"#Undelete all cases");
+   strcpy(b1[1],"Use #Scatter Plot of a Pair of variables");
+   strcpy(b1[2],"Use #Data listing ");
+   strcpy(b1[3],"e#Xit");
+
+   ans=0;
+   while((ans!='X')&&(ans!='x'))
+   {
+   say_prompt("The case deletion routines will ignore data points already deleted");
+   ans=choose_option(mm,b1,4);
+
+   switch(ans)
+   	{
+   	case 'S':case 's': mask_using_scatter();
+   			   break;
+
+   	case 'D':case 'd': mask_using_listing();
+   			   break;
+
+   	case 'U':case 'u': say_prompt("Undeleting all cases...");
+   			   for(k=0;k<no_dat;k++)mask[k]=OFF;
+   			   eff_no_dat=no_dat;
+   			   break;
+
+   	}
+
+   }
+
+
+   say_prompt("");
+
+   delwin(mm);
+   return;
+   }
+
+
+
+
+void mask_using_scatter(void)
+   {
+   char **flag;
+   int **freq;
+   float *a=malloc(no_dat*sizeof(float));
+   float *b=malloc(no_dat*sizeof(float));
+   int ct,k,l,ans,num,x,y,ct1,ct2,n_a,n_b,cur_x,cur_y;
+   float min_a,min_b,ran_a,ran_b,max_a,max_b;
+
+   WINDOW *mm=newwin(22,79,1,0);
+   wborder(mm);
+
+   wsetattr(mm,_BOLD);
+
+   num=no_dat;
+
+   say_prompt("choose X variable");
+   k=choose_long(var_names,no_var,28);
+   for(x=0;x<num;x++) a[x]=data[k][x];
+
+   min_a=data[k][num+3];
+   max_a=data[k][num+4];
+   ran_a=data[k][num+5];
+
+   say_prompt("choose Y variable");
+   l=choose_long(var_names,no_var,28);
+   for(x=0;x<num;x++) b[x]=data[l][x];
+
+   min_b=data[l][num+3];
+   max_b=data[l][num+4];
+   ran_b=data[l][num+5];
+
+   wmove(mm,21,4);
+
+   wprintw(mm," Y : %s ____ X : %s",var_names[l],var_names[k]);
+   wrefresh(mm);
+
+   say_prompt("");
+
+   n_a=77;
+   n_b=19;
+   
+
+   freq=(int **)malloc((n_a+1)*sizeof(int *));
+   for(x=0;x<(n_a+1);x++)
+   	{
+	freq[x]=(int *)malloc((n_b+1)*sizeof(int));
+	}
+
+
+   flag=(char **)malloc(n_a*sizeof(char *));
+   for(x=0;x<n_a;x++)
+   	{
+   	flag[x]=(char *)malloc(n_b*sizeof(char));
+	}
+
+
+   for(x=0;x<n_a+1;x++) 
+   for(y=0;y<n_b+1;y++) 
+   	{
+	freq[x][y]=0;
+	}
+
+
+   for(x=0;x<n_a;x++) 
+   for(y=0;y<n_b;y++) 
+   	{
+	flag[x][y]=ON;
+	}
+
+
+   for(x=0;x<num;x++)
+      if(mask[x]==OFF&&a[x]>=min_a&&a[x]<max_a&&b[x]>=min_b&&b[x]<max_b)
+   	{
+   	ct1=(int)((a[x]-min_a)* n_a / ran_a );
+   	ct2=(int)((b[x]-min_b)* n_b / ran_b );
+   	++freq[ct1][ct2];
+   	}
+
+   for(x=0;x<n_a;x++) freq[x][n_b-1]+=freq[x][n_b];
+   for(x=0;x<n_b;x++) freq[n_a-1][x]+=freq[n_a][x];
+
+   freq[n_a-1][n_b-1]+=freq[n_a][n_b];
+
+   for(x=0;x<n_a;x++)
+   for(y=0;y<n_b;y++)
+     if(freq[x][y]>0)
+	{
+   	if(freq[x][y]<10)
+		{
+		wmove(mm,20-y,1+x);
+		wprintw(mm,"%d",freq[x][y]);
+		wrefresh(mm);
+		}
+
+	else 
+		{
+		wmove(mm,20-y,1+x);
+		wprintw(mm,"*");
+		wrefresh(mm);
+		}
+   	}
+
+   wrefresh(mm);
+
+   cur_x=cur_y=5;
+   ans='y';
+
+   wmove(mm,20-cur_y,1+cur_x);
+   wrefresh(mm);
+
+   say_prompt("use arrow keys & return to delete . Press REMOVE when complete");
+
+   while(ans!=REMOVE)
+   {
+   switch(ans)
+   	{
+   	case LEFT: cur_x--;
+   		   if(cur_x<0)cur_x=0;
+   		   break;
+
+   	case RIGHT:cur_x++;
+   		   if(cur_x>=n_a)cur_x=n_a-1;
+   		   break;
+
+   	case UP:   cur_y++;
+   		   if(cur_y>=n_b)cur_y=n_b-1;
+   		   break;
+
+   	case DOWN: cur_y--;
+   		   if(cur_y<0)cur_y=0;
+   		   break;
+
+
+   	case RETURN: case ' ':
+
+		   if( freq[cur_x][cur_y]>0  )
+			{
+			if(flag[cur_x][cur_y]==OFF)flag[cur_x][cur_y]=ON;
+			else flag[cur_x][cur_y]=OFF;
+
+			if(flag[cur_x][cur_y]==OFF) wclrattr(mm,_BOLD);
+					       else wsetattr(mm,_BOLD);
+
+			if(freq[cur_x][cur_y]<10)
+				{
+				wmove(mm,20-cur_y,1+cur_x);
+				wprintw(mm,"%d",freq[cur_x][cur_y]);
+				}
+
+			else 
+				{
+				wmove(mm,20-cur_y,1+cur_x);
+				wprintw(mm,"*");
+				}
+
+			}
+
+
+   	}	/* end of switch  */
+
+   wmove(mm,20-cur_y,1+cur_x);
+   wrefresh(mm);
+   fflush(stdin);
+   ans=getche();
+
+
+   }  /* end of while  */
+
+
+   for(x=0;x<no_dat;x++)
+      if(mask[x]==OFF&&a[x]>=min_a&&a[x]<max_a&&b[x]>=min_b&&b[x]<max_b)
+   	{
+   	ct1=(int)((a[x]-(min_a))*(n_a)/(ran_a));
+   	ct2=(int)((b[x]-(min_b))*(n_b)/(ran_b));
+	if(ct1==n_a)ct1--;
+	if(ct2==n_b)ct2--;
+   	if(flag[ct1][ct2]==OFF){mask[x]=ON;eff_no_dat--;}
+   	}
+
+   delwin(mm);
+   return;
+   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+void mask_using_listing(void)
+   {
+   int k,x;
+
+   WINDOW *mm=newwin(22,79,1,0);
+   say_prompt("Not working yet");
+
+   scrollok(mm,1);
+
+   say_prompt("choose variable");
+   k=choose_long(var_names,no_var,28);
+   for(x=0;x<no_dat;x++) 
+	{
+	if(mask[x]==OFF)wprintw(mm,"\n %d  %15g",x,data[k][x]);
+	else wprintw(mm,"\n %d  %15g   DELETED",x,data[k][x]);
+	wrefresh(mm);
+	}
+
+   fflush(stdin);
+   getche();
+   say_prompt("");
+   delwin(mm);
+   }
+
+
+
+
+
+void save_data_set(void)
+   {
+   int k,d,v,ans,ans1,eff_no_var;
+   FILE *savd;
+   char **list;
+   char *fname=malloc(40*sizeof(char));
+   char *vflag=malloc(no_var*sizeof(char));
+
+   for(k=0;k<no_var;k++)vflag[k]=1;       /*1 means included*/
+
+   say_prompt("save all variables ? [N] ");
+   fflush(stdin);
+   ans=getche();
+   if(ans!='y'&&ans!='Y')
+	{
+   	list=(char**)malloc((no_var+1)*sizeof(char*));
+   	for(k=0;k<no_var+1;k++)
+   		{
+   		list[k]=(char*)malloc(80*sizeof(char));
+   		}
+
+   	for(k=0;k<no_var;k++)
+   		{
+		sprintf(list[k+1],"%-15s  included",var_names[k]);
+   		}
+
+   	sprintf(list[0],"EXIT");
+
+   	say_prompt("Choose variables to be included.");
+
+   	while(  (ans1=choose_long(list,no_var+1,40)  )  !=  0  )
+		{
+		if(vflag[ans1-1]==1)
+			{
+			vflag[ans1-1]=0;
+			sprintf(list[ans1],"%-15s  excluded",var_names[ans1-1]);
+			}
+		else if(vflag[ans1-1]==0)
+			{
+			vflag[ans1-1]=1;
+			sprintf(list[ans1],"%-15s  included",var_names[ans1-1]);
+			}
+
+		}   /* end of while */
+
+
+   	say_prompt("");
+
+	}                /*end of routine to decide which variables to save*/
+
+
+
+
+
+
+   say_prompt("save only undeleted data points ? [N] ");
+   fflush(stdin);
+   ans=getche();
+
+   say_prompt("Enter filename: ");
+   wscanw(prompt,"%s",fname);
+   
+   savd=fopen(fname,"w");
+
+   eff_no_var=0;
+   for(k=0;k<no_var;k++)eff_no_var+=vflag[k];
+
+   wprintw(prompt," %d variables saved",eff_no_var);wrefresh(prompt);
+
+   if(ans=='y'||ans=='Y')
+   	{
+   	fprintf(savd,"DS");
+   	fprintf(savd,"\n%d   %d\n",eff_no_var,eff_no_dat);
+
+   	for(v=0;v<no_var;v++)
+	   if(vflag[v]==1)
+   		fprintf(savd,"%s  ",var_names[v]);
+
+   	for(d=0;d<no_dat;d++)
+	   if(mask[d]==OFF)
+   		{
+   		fprintf(savd,"\n");
+   		for(v=0;v<no_var;v++)
+   		   if(vflag[v]==1)
+			{
+   		   	fprintf(savd,"%5g  ",data[v][d]);
+   		   	}
+		}
+   	}
+
+   else
+
+   	{
+   	fprintf(savd,"DS");
+   	fprintf(savd,"\n%d   %d\n",no_var,eff_no_dat);
+
+   	for(v=0;v<no_var;v++)
+	   if(vflag[v]==1)
+   		fprintf(savd,"%s  ",var_names[v]);
+
+   	for(d=0;d<no_dat;d++)
+   		{
+   		fprintf(savd,"\n");
+   		for(v=0;v<no_var;v++)
+   		   if(vflag[v]==1)
+			{
+   		   	fprintf(savd,"%7g  ",data[v][d]);
+   		   	}
+		}
+   	}
+
+
+
+   fclose(savd);
+
+   say_prompt("");
+   return;
+   }
+
+
+
+
+
+
+
+
+
+
+
+

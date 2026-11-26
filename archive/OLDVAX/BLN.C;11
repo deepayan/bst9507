@@ -1,0 +1,67 @@
+
+#include curses
+#include stdlib
+ 
+FILE *prtout;
+
+WINDOW *prompt;
+
+float **data;
+char **var_names;
+int no_dat;
+int no_var;
+int eff_no_dat;   /*   no of unmasked data  */
+char *mask;
+
+char *dir_name;
+extern char* result_of_browse(char*);
+
+#include "[user.bst9507.headers]wstat.h"
+#include "[user.bst9507.headers]linear_models.h"
+
+
+
+
+
+
+main()
+{
+mat x,y,beta;
+float eps=.01,alpha,a;
+int ii,ji;
+float dat[4][100];
+FILE *blnin=fopen("[user.bst9512.reg]leaf1.dat","r");
+FILE *blnout=fopen("leaf1.out","w");
+
+for(ii=0;ii<100;ii++)
+   for(ji=0;ji<4;ji++)
+      fscanf(blnin,"%f",&dat[ji][ii]);
+
+init_mat(&x,100,3);
+init_mat(&y,100,1);
+
+printf("\nEnter eps : ");
+scanf("%f",&eps);
+
+for(a=1;a<=2;a+= eps){
+
+   for(i=0;i<100;i++)
+	{
+        x.x[i][0]=1;
+        x.x[i][1]=pow(dat[2][i],a);
+        x.x[i][2]=x.x[i][1]*log(dat[2][i]);
+        y.x[i][0]=dat[3][i];
+        }
+
+
+    beta=beta_hat_ols(x,y);
+        alpha=beta.x[2][0]/beta.x[1][0]+a;
+        fprintf(blnout,"\n%f  %f ",a,alpha);
+ }
+
+
+
+
+
+
+}

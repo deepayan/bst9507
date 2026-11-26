@@ -1,0 +1,52 @@
+#include stdio
+
+
+main()
+{
+FILE *out;
+char *fname=malloc(20*sizeof(char));
+float **a,*l,**p;
+float error;
+int x,y;
+int num;
+
+printf("\nEnter order of matrix : ");
+scanf("%d",&num);
+printf("\nEnter matrix : ");
+
+l=(float*)malloc(num*sizeof(float));
+
+a=(float**)malloc(num*sizeof(float*));
+p=(float**)malloc(num*sizeof(float*));
+
+
+for(x=0;x<num;x++)
+	{
+	a[x]=(float*)malloc(num*sizeof(float));
+	p[x]=(float*)malloc(num*sizeof(float));
+	}
+
+
+for(x=0;x<num;x++)
+for(y=0;y<num;y++)
+    scanf("%f",&a[x][y]);
+
+
+printf("\nEnter error: ");
+scanf("%f",&error);
+
+printf("\nEnter filename: ");
+scanf("%s",fname);
+
+out=fopen(fname,"w");
+
+
+store_jacobi_results_in_file(out,a,num,error);
+
+
+
+
+}
+
+
+

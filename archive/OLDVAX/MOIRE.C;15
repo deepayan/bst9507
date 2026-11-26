@@ -1,0 +1,55 @@
+#include "[user.bst9507.headers]iglgrafix.h"
+
+int xf,yf;
+
+void circPoints(int x,int y,int l,int m) {
+l*=xf;x*=xf;
+m*=yf;y*=yf;
+
+line(l,m,l+x,m+y);
+line(l,m,l+y,m+x);
+line(l,m,l+y,m-x);
+line(l,m,l+x,m-y);
+line(l,m,l-x,m-y);
+line(l,m,l-y,m-x);
+line(l,m,l-y,m+x);
+line(l,m,l-x,m+y);
+return;
+}
+
+
+void circle(l,m,r) {
+int x=0,y=r,d=3-2*r;
+   l/=xf;
+   m/=yf;
+   r/=xf;
+
+while (x<=y) {
+   circPoints(x,y,l,m);
+   if (d<0) 
+   	d+=4*x+6;
+   else {
+   	d+=4*(x-y)+10 ; y--;
+   	}
+   x++;
+}
+if (x==y) circPoints(x,y,l,m);
+return;
+}
+
+
+
+main() {
+
+initgraph();
+
+color=2;
+xf=(yf=1);
+circle(ix/2,iy/2,200);
+
+show_output();
+
+return;
+
+}
+

@@ -1,0 +1,289 @@
+/*-----------------------------------------------------------------
+program to calculate maximum flow by Ford & Fulkerson's algorithm.
+
+Deepayan Sarkar,M1
+(Roll 7)
+Optimisation Techniques Assignment
+------------------------------------------------------------------*/
+
+
+#include stdio
+#define min(a,b) (a<b?a:b)
+
+
+
+float **cap,**flow;
+float f;
+int s,t,n;
+int *L1,*L2,*back,*list,*islabelled;
+char*fname;
+FILE *in,*out;
+float max;           /* upper limit on max-flow = 2*(sum of all capacities) */
+
+/*-----------------------------------------------------------------
+GLOBAL VARIABLES:
+
+cap  : capacities of each arc
+flow : flows through each arc
+s, t : source and terminus
+n    : number of nodes
+L1,L2: Labels
+back : indicates whether labelling backward or forward (backward = -1 )
+list : indicates whether a node is currently in LIST (list[k]=1 or 0)
+islabelled : indicates whether a node is currently labelled
+max  : to be used as L2[s]
+
+------------------------------------------------------------------*/
+
+
+
+
+int islistempty(void);
+void scan(int k);
+void augment(void);
+
+/*---------------------------------------------------------
+functions used by the program:
+
+islistempty() : returns 0 if list is empty, 1 otherwise
+scan(k)       : scans node k
+augment()     : augments flow along current augmenting path
+-----------------------------------------------------------*/
+
+
+int islistempty(void)
+   {
+   int k;
+   for(k=0;k<n;k++)if(list[k]==1)return 1;
+   return 0;
+   }
+
+/*--------------------------------------------------------*/
+
+
+void scan(int k)
+   {
+   int i;
+
+   for(i=0;i<n;i++)  /*  forward */
+      if(islabelled[i]==0)
+   	{
+   	if(cap[k][i]-flow[k][i]>0)
+   		{
+   		L1[i]=k;
+   		L2[i]=min( L2[k], cap[k][i]-flow[k][i] );
+   		back[i]=1;
+   		list[i]=1;
+   		islabelled[i]=1;
+   		}
+   	}
+
+
+
+   for(i=0;i<n;i++)  /*  backward */
+      if(islabelled[i]==0)
+   	{
+   	if(flow[i][k]>0)
+   		{
+   		L1[i]=k;
+   		L2[i]=min( L2[k], flow[i][k] );
+   		back[i]= -1;
+   		list[i]=1;
+   		islabelled[i]=1;
+   		}
+   	}
+   return;
+   }
+
+/*--------------------------------------------------------*/
+
+void augment(void)
+   {
+   float delta=L2[t];
+   int i,j;
+   i=t;
+   while((j=L1[i])!= -1)     /* ---- L1[s] is always -1 ---- */
+   	{
+   	if(back[i]==  1)flow[j][i]+=delta;
+   	if(back[i]== -1)flow[i][j]-=delta;
+	i=j;
+   	}
+
+   f+=delta;
+   return;
+   }
+
+/*--------------------------------------------------------*/
+
+
+main()
+   {
+   int i,j,k;
+   fname=(char*)malloc(80*sizeof(char));
+
+/*-------------------------------------------------------------
+   Inputting problem
+--------------------------------------------------------------*/
+
+
+   printf("\n\033[2J\n_InputFile?[tt to enter data online]");
+   scanf("%s",fname);in=fopen(fname,"r");
+
+   printf("\n\n_OutputFile?[tt for screen]");
+   scanf("%s",fname);out=fopen(fname,"w");
+
+   printf("\nEnter no of vertices: ");
+   fscanf(in,"%d",&n);
+
+   cap=(float**)malloc(n*sizeof(float*));
+   for(k=0;k<n;k++)cap[k]=(float*)malloc(n*sizeof(float));
+
+   flow=(float**)malloc(n*sizeof(float*));
+   for(k=0;k<n;k++)flow[k]=(float*)malloc(n*sizeof(float));
+
+   L1=(int*)malloc(n*sizeof(int));
+   L2=(int*)malloc(n*sizeof(int));
+   back=(int*)malloc(n*sizeof(int));
+   list=(int*)malloc(n*sizeof(int));
+   islabelled=(int*)malloc(n*sizeof(int));
+
+   printf("\nEnter the capacities, 0 for no path\n\n");
+
+   max=0;
+
+   for(i=0;i<n;i++)
+   for(j=0;j<n;j++)
+	{
+   	fscanf(in,"%f",&cap[i][j]);
+   	max+=cap[i][j];
+	flow[i][j]=0;
+	}
+
+   fclose(in);
+
+   max*=2;          /*--- max will be used as L2[s] ----------*/
+
+/*-------------------------------------------------------------
+   printing input in output file
+--------------------------------------------------------------*/
+
+
+   fprintf(out,"\nno of vertices: %d",n);
+
+   fprintf(out,"\n\n the capacities :\n\n");
+
+   for(i=0;i<n;i++)
+   	{
+   	fprintf(out,"\n");
+   	for(j=0;j<n;j++)fprintf(out,"%6g ",cap[i][j]);
+   	}
+
+
+/*-------------------------------------------------------------
+   inputting source and terminus
+--------------------------------------------------------------*/
+
+   printf("\n\nWhich vertex to start from ? ");
+   printf("\n [0,...,%d] : ",n-1);
+   scanf("%d",&s);
+
+   printf("\n\nWhich vertex to terminate at ? ");
+   printf("\n [0,...,%d] : ",n-1);
+   scanf("%d",&t);
+
+/*-------------------------------------------------------------
+   starting iterations
+--------------------------------------------------------------*/
+
+   f=0;  /* initialising max-flow value to zero  */
+
+
+again:
+
+
+   /*----------------------------
+   initialising labels to zero
+   -----------------------------*/
+
+   for(i=0;i<n;i++)
+   	{
+   	L1[i]=0;
+   	L2[i]=0;
+   	back[i]=0;
+   	list[i]=0;
+	islabelled[i]=0;
+   	}
+
+   /*------------------------------
+   initialising labels for source s
+   -------------------------------*/
+
+   list[s]=1;
+   L1[s]= -1;
+   L2[s]=max;
+   islabelled[s]=1;
+
+   /*------------------------------------
+   iterating while list is nonempty.
+   algorithm terminates if list is empty.
+   -------------------------------------*/
+
+   while(islistempty()==1)
+   	{
+   	k=0;
+   	while(list[k]==0)k++;
+	scan(k);
+	list[k]=0;
+
+
+   	/*------------------------------
+   	augmenting flow if t is labelled
+   	-------------------------------*/
+
+   	if(islabelled[t]==1)
+   	   {
+   	   augment();
+
+   	   /*----------------------------
+   	   displaying current flow values
+   	   -----------------------------*/
+
+   	   fprintf(out,"\n----------------------------------------------------------------");
+   	   fprintf(out,"\n\n the updated flow values (total = %g ):\n\n",f);
+
+   	   for(i=0;i<n;i++)
+   		{
+   		fprintf(out,"\n");
+   		for(j=0;j<n;j++)fprintf(out,"%6g ",flow[i][j]);
+   		}
+
+   	    goto again;
+   	    }
+
+   	}
+
+   /*----------------------------
+   printing final flow obtained
+   -----------------------------*/
+
+   fprintf(out,"\n\n---------------------------------------------------------");
+   fprintf(out,"\n\n the final flows (max = %g ):\n\n",f);
+
+   for(i=0;i<n;i++)
+   	{
+   	fprintf(out,"\n");
+   	for(j=0;j<n;j++)fprintf(out,"%6g ",flow[i][j]);
+   	}
+
+   
+
+   fprintf(out,"\n-----------------------------------------------------------\n");
+   fclose(out);
+   return;
+
+   }
+
+
+
+
+

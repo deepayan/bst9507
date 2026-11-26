@@ -1,0 +1,22 @@
+
+
+#include stdio
+
+main()
+{
+int i= 100;
+
+
+printf("\nchecking <CSI> ? seqs");
+while(i!=0)
+{
+printf("\nEnter value: ");scanf("%d",&i);
+printf("\n\nStart\n›?%dh",i);
+system("ty exp");
+printf("\n\n›?%dlEnd\n",i);
+}
+
+
+
+}
+

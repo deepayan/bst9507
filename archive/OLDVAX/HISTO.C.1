@@ -1,0 +1,423 @@
+#include curses
+#include stdlib
+#include math
+#define maxdata 10005
+
+extern float crand(void);
+extern int getche(void);
+
+
+
+#include "distributions.h"
+
+
+
+
+
+int filldata(WINDOW *win,float data[])
+{
+FILE *in;
+char name[15];
+int i=0;
+
+
+wmove(win,0,0);
+wclrtobot(win);
+wprintw(win," Do you want to simulate data ? [N]:  ");
+wrefresh(win);
+fflush(stdin);
+if(getche()!='y') 
+
+{
+   wmove(win,0,0);
+   wclrtobot(win);
+   wrefresh(win);
+   wprintw(win," Give name of source file : ");
+   wrefresh(win);
+   wscanw(win,"%s",name);
+   in=fopen(name,"r");
+   while (!feof(in))
+   {
+   	i++;
+   	fscanf(in,"%e",&data[i]);
+   }
+fclose(in);
+   move(20,5);printw("[7m %s      # of data : %d",name,i-1);
+   refresh();
+
+return (i-1);
+}
+else 
+{
+   int choice,m;
+   WINDOW *menu;
+   menu=newwin(11,25,2,20);
+   wmove(menu,1,0);
+   wprintw(menu," [7m         Menu           [0m(0");
+   wprintw(menu,"\nx(B 1.  Cauchy           (0 x[7m [0m");
+   wprintw(menu,"\nx(B 2.  Exponential      (0 x[7m [0m");
+   wprintw(menu,"\nx(B 3.  Binomial         (0 x[7m [0m");
+   wprintw(menu,"\nx(B 4.  Normal           (0 x[7m [0m");
+   wprintw(menu,"\n [7m                              [0m");
+
+   wrefresh(menu);
+wmove(win,0,0);
+wclrtobot(win);
+wprintw(win," Give your choice : ");
+wrefresh(win);
+wscanw(win,"%d",&choice);
+   delwin(menu);
+
+do
+{
+wmove(win,0,0);
+wclrtobot(win);
+wprintw(win," Give the no of data : ");
+wrefresh(win);
+wscanw(win,"%d",&m);
+}
+while ((m<=0)||(m>maxdata-2));
+
+   if (choice==1) 
+   {
+   float t;
+   wmove(win,0,0);
+   wclrtobot(win);
+   wprintw(win," Enter the location parameter : ");
+   wrefresh(win);
+   wscanw(win,"%f",&t);
+   for(i=1;i<=m;i++) data[i]=cauchy(t);
+   move(20,5);printw("[7m Cauchy ( %6.2f )   # of data : %d",t,m);
+   refresh();
+   }
+
+
+   if (choice==2) 
+   {
+   float t;
+   wmove(win,0,0);
+   wclrtobot(win);
+   wprintw(win," Enter the parameter : ");
+   wrefresh(win);
+   wscanw(win,"%f",&t);
+   for(i=1;i<=m;i++) data[i]=expon(t);
+   move(20,5);printw("[7m Exponential ( %6.2f )   # of data : %d",t,m);
+   refresh();
+   }
+
+
+   if (choice==3) 
+   {
+   int k;
+   float t;
+   wmove(win,0,0);
+   wclrtobot(win);
+   wprintw(win," Enter the sample size and probability : ");
+   wrefresh(win);
+   wscanw(win,"%d%f",&k,&t);
+   for(i=1;i<=m;i++) data[i]=bin(k,t);
+   move(20,5);printw("[7m Binomial ( %d , %6.2f )   # of data : %d",k,t,m);
+   refresh();
+   }
+
+
+   if (choice==4) 
+   {
+   float mu,sig;
+   wmove(win,0,0);
+   wclrtobot(win);
+   wprintw(win," Enter the mean and variance : ");
+   wrefresh(win);
+   wscanw(win,"%f%f",&mu,&sig);
+   for(i=1;i<=m;i++) data[i]=normal(mu,sig);
+   move(20,5);printw("[7m Normal ( %6.2f , %6.2f )   # of data : %d",mu,sig,m);
+   refresh();
+   }
+
+
+return m;
+}
+
+}
+
+
+#include "histo.h"
+
+
+
+
+
+
+
+
+
+void showsmallfreq(float origin,float diff,int class,int freq[]) {
+WINDOW *disp;
+int i;
+disp=newwin(16,38,2,20);
+
+wmove(disp,0,0);
+wprintw(disp,"(0 lqqqqwqqqqqqqqqqqqqqqqqqqwqqqqqqqk");
+wprintw(disp,"\n x    x      CLASS        x FREQ  x[7m [0m");
+wprintw(disp,"\n tqqqqnqqqqqqqqqqqqqqqqqqqnqqqqqqqu[7m [0m");
+
+for(i=1;i<=class;i++)
+   wprintw (disp,"\n x %2d x %7.2f - %7.2f x %5d x[7m [0m", i , origin+(i-1)*diff ,origin+i*diff , freq[i] );
+
+wprintw(disp,"\n mqqqqvqqqqqqqqqqqqqqqqqqqvqqqqqqqj[7m [0m");
+wprintw(disp,"\n  [7m                                 [0m");
+wrefresh(disp);
+fflush(stdin);
+getche();
+delwin(disp);
+return;
+}
+
+
+
+
+
+
+
+void showfreq(float origin,float diff,int class,int freq[]) {
+WINDOW *disp1,*disp2,*disp3;
+int i,mark,c;
+
+puts("\033[?25l");
+disp1=newwin(3,44,2,20);
+disp3=newwin(2,44,15,20);
+disp2=newwin(10,44,5,20);
+
+wmove(disp1,0,0);
+wprintw(disp1,"(0 lqqqqwqqqqqqqqqqqqqqqqqqqqqqqqqwqqqqqqqk");
+wprintw(disp1,"\n x    x            CLASS        x FREQ  x[7m [0m");
+wprintw(disp1,"\n tqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqu[7m [0m");
+
+
+wmove(disp3,0,0);
+wprintw(disp3,"(0 mqqqqvqqqqqqqqqqqqqqqqqqqqqqqqqvqqqqqqqj(B[7m [0m");
+wprintw(disp3,"\n  [7m          Use : Prev Scr | Next Scr     [0m");  
+
+
+
+scrollok(disp2,TRUE);
+wprintw(disp2,"(0");
+
+
+
+mark=0;
+
+
+
+for(i=1;i<=10;i++)
+   {
+   wmove(disp2,i-1,0);
+ wprintw(disp2," x %2d x %10.2f - %10.2f x %5d x[7m [0m",mark+i,origin+(mark+i-1)*diff,origin+(mark+i)*diff,freq[mark+i]);
+   }
+wrefresh(disp1);
+wrefresh(disp2);
+wrefresh(disp3);
+
+
+fflush(stdin);
+while ((c=getche())!=13)
+   {
+   if (c==305) mark-=6;
+   if (c==306) mark+=6;
+   if (c=='U') mark--;
+   if (c=='D') mark++;
+   if (mark<0)mark=0;
+   if (mark>class-10)mark=class-10;
+for(i=1;i<=10;i++)
+   {
+   wmove(disp2,i-1,0);
+ wprintw(disp2," x %2d x %10.2f - %10.2f x %5d x[7m [0m",mark+i,origin+(mark+i-1)*diff,origin+(mark+i)*diff,freq[mark+i]);
+   }
+   wrefresh(disp2);
+   }   
+
+
+delwin(disp1);
+delwin(disp2);
+delwin(disp3);
+
+puts("\033[?25h");
+
+return;
+}
+
+
+
+
+
+
+
+
+main() {
+
+int m,n,class,freq[35];
+float data[maxdata],subdata[maxdata],relfreq[35];
+WINDOW *comm,*graphic;
+
+float mean=0.,variance=0.,min,max,range,erange,mn,mx;
+int i=0;
+
+
+initscr();
+mvaddstr(20,1," [7m                                                                           [0m");
+refresh();
+graphic=newwin(18,76,1,2);
+comm=newwin(2,70,22,2);
+m=filldata(comm,data);
+
+start:
+
+for(i=1;i<=maxdata;i++) subdata[i]=0;
+
+i=0;min=max=data[2];
+
+mean=variance=0;
+while ((i++) <m)
+{
+   if (min>data[i]) min=data[i]; 
+   if (max<data[i]) max=data[i];
+   mean+=data[i];
+   variance+=data[i]*data[i];
+};
+
+mean/=m;
+variance=variance/m-mean*mean;
+
+
+range=max-min;
+wclear(graphic);
+wmove(graphic,5,0);
+wprintw(graphic,"(0lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk"); 
+wprintw(graphic,"\nx (B No of data : %7d                 (0x",m); 
+wprintw(graphic,"\nx (B      Range : %10.2f              (0x",range);
+wprintw(graphic,"\nx (B    Minimum : %10.2f              (0x",min);
+wprintw(graphic,"\nx (B    Maximum : %10.2f              (0x",max);
+wprintw(graphic,"\nx (B       Mean : %10.2f              (0x",mean);
+wprintw(graphic,"\nx (B   Variance : %10.2f              (0x",variance);
+wprintw(graphic,"\nmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj(B"); 
+wrefresh(graphic);
+
+wmove(comm,0,0);
+wclrtobot(comm);
+wprintw(comm,"Do you want to enter your own limits ? [N]: ");
+wrefresh(comm);
+if (getche()=='y') 
+	{
+	wmove(comm,0,0);wclrtobot(comm);
+	wprintw(comm,"\n Enter the lower limit : ");wrefresh(comm);wscanw(comm,"%f",&mn);
+	wmove(comm,0,0);wclrtobot(comm);
+	wprintw(comm,"\n Enter the upper limit : ");wrefresh(comm);wscanw(comm,"%f",&mx);
+	}
+else
+	{
+	mn=min;
+	mx=max;
+	}
+
+n=1;
+for(i=1;i<=m;i++)
+	if ( (mn<=data[i]) && (mx>=data[i]) ) subdata[n++]=data[i];
+n--;
+
+
+
+i=0;min=max=subdata[2];
+
+mean=variance=0;
+while ((i++) <n)
+{
+   if (min>subdata[i]) min=subdata[i]; 
+   if (max<subdata[i]) max=subdata[i];
+   mean+=data[i];
+   variance+=data[i]*data[i];
+};
+
+mean/=n;
+variance=variance/n-mean*mean;
+
+
+
+
+erange=mx-mn;
+range=max-min;
+wclear(graphic);
+wrefresh(graphic);
+wmove(graphic,5,0);
+wprintw(graphic,"(0lqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk"); 
+wprintw(graphic,"\nx (B No of data : %7d                 (0x",n); 
+wprintw(graphic,"\nx (B      Range : %10.2f              (0x",range);
+wprintw(graphic,"\nx (B    Minimum : %10.2f              (0x",min);
+wprintw(graphic,"\nx (B    Maximum : %10.2f              (0x",max);
+wprintw(graphic,"\nx (B       Mean : %10.2f              (0x",mean);
+wprintw(graphic,"\nx (B   Variance : %10.2f              (0x",variance);
+wprintw(graphic,"\nmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj(B"); 
+wrefresh(graphic);
+
+
+
+wmove(comm,0,0);
+wclrtobot(comm);
+wprintw(comm,"Give the number of classes : ");
+wrefresh(comm);
+fflush(stdin);
+wscanw(comm,"%d",&class);
+
+
+for (i=0;i<35;i++) freq[i]=relfreq[i]=0; 
+
+
+for (i=1;i<=n;i++)
+{
+   freq[1+(int)(class*(subdata[i]-mn)/erange)]++;
+}
+
+
+
+freq[class]+=freq[class+1];freq[0]=freq[class+1]=0;
+for (i=1;i<=class;i++)  relfreq[i]=freq[i]*1./n;
+
+
+
+/* to draw histogram using curses */
+
+
+
+draw(graphic,18,76,relfreq,class);
+
+a:
+
+wmove(comm,0,0);
+wclrtobot(comm);
+wprintw(comm," Do you want the freq dist ? [N]: ");
+wrefresh(comm);
+fflush(stdin);
+
+if (getche()=='y') 
+{
+   if (class<10)
+	{
+	showsmallfreq(mn,erange/class,class,freq);
+	goto a;
+	}
+   else
+      {
+	showfreq(mn,erange/class,class,freq);
+	goto a;
+   	}
+}
+
+
+wmove(comm,0,0);
+wclrtobot(comm);
+wprintw(comm," Do you want to start again ? [N]:  ");
+wrefresh(comm);
+fflush(stdin);
+if (getche()=='y') goto start;
+
+
+}

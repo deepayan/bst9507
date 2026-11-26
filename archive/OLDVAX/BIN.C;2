@@ -1,0 +1,18 @@
+#include stdio
+
+main()
+   {
+   int i;
+
+   printf("\n Enter integer : ");scanf("%d",&i);
+   if((i&1)==1)printf("\n1");else printf("\n0");
+   if((i&2)==2)printf("\n1");else printf("\n0");
+   if((i&4)==4)printf("\n1");else printf("\n0");
+   if((i&8)==8)printf("\n1");else printf("\n0");
+   if((i&16)==16)printf("\n1");else printf("\n0");
+   if((i&32)==32)printf("\n1");else printf("\n0");
+   if((i&64)==64)printf("\n1");else printf("\n0");
+   if((i&128)==128)printf("\n1");else printf("\n0");
+
+
+   }

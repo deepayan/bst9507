@@ -1,0 +1,113 @@
+
+
+\documentstyle{article}
+
+\oddsidemargin .1in
+\evensidemargin .1in
+\textwidth 6.2in
+\topmargin -.5in
+\textheight 9in
+
+\begin{document}
+
+{\bf Pattern Recognition Assignment}
+
+Deepayan Sarkar
+
+{\bf Roll CM4}
+
+
+{\bf Matlab Program for classifying Vowel Data}
+
+\begin{verbatim}
+
+voweltrain
+Tc=transpose(vtrain(:,1));
+P=transpose(vtrain(:,2:3));
+T=ind2vec(Tc);
+net=newff(minmax(P),[20 10],{'tansig' 'logsig'});
+net.trainParam.epochs=10;
+
+voweltest
+Tc1=transpose(vtest(:,1));
+P1=transpose(vtest(:,2:3));
+T1=ind2vec(Tc1);
+
+h=0;
+k=1;
+
+while k==1,
+
+net=train(net,P,T);
+Yc=sim(net,P);
+Y=compet(Yc);
+
+count=0;
+
+for i = 1:338,
+for j = 1:10,
+count=count+T(j,i)*Y(j,i);
+end
+end
+
+1-count/338
+
+Yc1=sim(net,P1);
+Y1=compet(Yc1);
+
+count=0;
+
+for i = 1:333,
+for j = 1:10,
+count=count+T1(j,i)*Y1(j,i);
+end
+end
+
+1-count/333
+
+h=h+10;
+'total epochs',h
+end
+
+\end{verbatim}
+
+
+
+{\bf Results for vowel data with various parameters:}
+
+(One hidden layer with 20 nodes)
+
+\begin{tabular}{|l|c|c|c|}
+\hline
+Transfer        & Epochs       & Training set  &Test Set\\
+Functions       &              & Error         & Error   \\
+\hline\hline
+logsig logsig&100&.4763&.5105\\
+logsig tansig& 30&.1923&.1922\\
+tansig logsig& 10&.2071&.2252\\
+tansig logsig& 20&.1420&.1982\\
+tansig logsig& 30&.1183&.2192\\
+\hline
+\end{tabular}
+\vspace{.2in}
+
+Comment: The last case shows obvious overfitting.
+The best case appears to be the 2nd one.
+
+\end{document}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

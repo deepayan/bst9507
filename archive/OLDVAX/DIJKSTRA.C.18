@@ -1,0 +1,181 @@
+/*-------------------------------------------------------------
+program to calculate shortest path by dijkstra's algorithm.
+prompts for source, outputs all shortest paths.
+
+Deepayan Sarkar
+M1, Roll 7
+Optimisaton Techniques Assignment
+-------------------------------------------------------------*/
+
+
+#include stdio
+
+
+main()
+   {
+   float **d;
+   float *pi;
+   float minim;
+   int n,i,j,k,new,cur;
+   int *w,*pre,*indic;
+   char*fname=malloc(80*sizeof(char));
+   FILE *in,*out;
+
+   printf("\n\033[2J\n");
+   printf("\nThis program calculates shortest paths by Dijkstra's");
+   printf("\nalgorithm. the vertices are labelled 0,1,...,n; and");
+   printf("\ngiven any vertex, the program gives shortest paths");
+   printf("\nto all other vertices (if they exist). \n\n\n");
+
+/*-------------------------------------------------
+   Inputting data
+-------------------------------------------------*/
+
+   printf("\n_InputFile?[tt to enter data online]");
+   scanf("%s",fname);in=fopen(fname,"r");
+
+   printf("\n\n_OutputFile?[tt for screen]");
+   scanf("%s",fname);out=fopen(fname,"w");
+
+   printf("\nEnter no of vertices: ");
+   fscanf(in,"%d",&n);
+
+   d=(float**)malloc(n*sizeof(float*));
+   for(k=0;k<n;k++)d[k]=(float*)malloc(n*sizeof(float));
+
+   w=(int*)malloc(n*sizeof(int));
+   pre=(int*)malloc(n*sizeof(int));
+   indic=(int*)malloc(n*sizeof(int));
+   pi=(float*)malloc(n*sizeof(float));
+
+   printf("\nEnter the distances, -1 for no direct path\n\n");
+
+   for(i=0;i<n;i++)
+   for(j=0;j<n;j++)
+   	fscanf(in,"%f",&d[i][j]);
+
+   fclose(in);
+
+/*-------------------------------------------------
+   printing input in output file
+-------------------------------------------------*/
+
+   fprintf(out,"\nno of vertices: %d",n);
+
+   fprintf(out,"\n\n the distances, -1 for no direct path\n\n");
+
+   for(i=0;i<n;i++)
+   {
+   fprintf(out,"\n");
+   for(j=0;j<n;j++)fprintf(out,"%8g",d[i][j]);
+   }
+
+
+
+for(;;)   /*--- infinite loop, exits by break -----*/
+   {
+   for(i=0;i<n;i++){w[i]= -1;pi[i]= -1;pre[i]= -1;indic[i]=0;}
+
+   /*--------------
+   Choosing source
+   ---------------*/
+
+   printf("\n\nWhich vertex to start from ? ");
+   printf("\n [0,...,%d] (enter -1 to stop) : ",n-1);
+   scanf("%d",&w[0]);
+
+   if(w[0]== -1){fprintf(out,"\nterminating program.");break;}
+
+
+   /*-------------------
+   Starting iterations
+   ---------------------*/
+
+   indic[w[0]]=1;
+
+   for(i=0;i<n;i++)
+   	{
+   	pi[i]=d[w[0]][i];
+   	if(pi[i]!= -1)pre[i]=w[0];
+   	}
+
+   for(k=1;k<n;k++)
+   	{
+   	new= -1;
+   	minim= -1;
+   	for(i=0;i<n;i++)
+   	   if(pi[i]!= -1&&indic[i]==0)
+   	   if(pi[i]<minim||minim== -1)
+   		{
+   		new=i;
+   		minim=pi[i];
+   		}
+
+	if(new==-1)break;    /* NO NEW ENTRIES IN W, not all paths exist*/
+   	w[k]=new;
+	indic[new]=1;
+
+   	for(i=0;i<n;i++)
+   	    if(indic[i]==0)
+
+   		/*------------------
+   		doing triangulation 
+   		-------------------*/
+   		if(d[new][i]!= -1)
+   			{
+   			minim=pi[new]+d[new][i];
+   			if(pi[i]== -1||minim<pi[i])
+   				{
+   				pi[i]=minim;
+   				pre[i]=new;
+   				}
+   			}
+
+
+
+   	}
+
+
+   /*----------------------
+   Printing paths obtained
+   -----------------------*/
+
+
+   fprintf(out,"\n\nShortest Paths from node %d\n",w[0]);
+   for(i=0;i<n;i++)
+     if(i!=w[0])    /* excluding starting point  */
+	{
+	if(pi[i]== -1)fprintf(out,"\nNo path to node %2d",i);
+	else
+	   {
+   	   fprintf(out,"\nSP of length %3g to node %2d : ",pi[i],i);
+	   cur=i;
+	   if(pre[cur]==w[0])fprintf(out," %d -",cur);
+	   else 
+	     {
+	     while(pre[cur]!=w[0])
+		{
+		fprintf(out," %d -",cur);
+		cur=pre[cur];
+		}
+
+	     fprintf(out," %d -",cur);
+	     }
+
+	   fprintf(out," %d",w[0]);
+	   }
+	}
+
+   fprintf(out,"\n-----------------------------------------\n");
+
+   }/* end of infinite loop*/
+
+
+   fclose(out);
+
+   }
+
+
+
+
+

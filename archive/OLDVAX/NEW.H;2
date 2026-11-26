@@ -1,0 +1,36 @@
+llabb:
+
+	ans=getche();
+	if (ans==13)ans=choice1+1;
+
+	switch(ans)
+		{
+
+   case 307:case 308:
+
+		if(ans==307){choice--;if(choice<0)choice=5;}
+		else {choice++;if(choice>5)choice=0;}
+
+		printf("\033[H");
+		printf("\n\n\n\n");
+
+		if(choice!=0) printf("\n\n    k›1mE›0mrnel (Bivariate)");
+		else printf("\n\n    ›7mk›1mE›0;7mrnel (Bivariate)›0m");
+
+		if(choice!=1)printf("\n    ›1mS›0mcatter Plot");
+		else printf("\n    ›7;1mS›0;7mcatter Plot›0m");
+
+		if(choice!=2)printf("\n    Ordinary ›1mL›0meast Square Regression");
+		else printf("\n    ›7mOrdinary ›1mL›0;7meast Square Regression›0m");
+
+		if(choice!=3)printf("\n    ›1mB›0mivariate Histogram");
+		else printf("\n    ›7;1mB›0;7mivariate Histogram›0m");
+
+		if(choice!=4)printf("\n    Kernel ›1mR›0megression");
+		else printf("\n    ›7mKernel ›1mR›0;7megression›0m");
+
+		if(choice!=5)printf("\n    e›1mX›0mit");
+		else printf("\n    ›7me›1mX›0;7mit›0m");
+
+
+		goto llabb;

@@ -1,0 +1,46 @@
+#include "[user.bst9507.headers]graphics.h"
+
+
+main() {
+float lx,ly,ux,uy,rx,ry;
+int n,k;
+int x,y,ox,oy;
+
+initgraph();
+
+color=2;
+
+
+printf("\nEnter no of iterations : ");
+scanf("%d",&n);
+
+printf("\nEnter x-limits : ");
+scanf("%f%f",&lx,&ux);
+
+printf("\nEnter y-limits : ");
+scanf("%f%f",&ly,&uy);
+
+rx=ux-lx;
+ry=uy-ly;
+
+for(k=0;k<n;k++)
+{
+ox=0;
+oy=(int) iy*(sin(lx)-ly)/ry;
+for(x=0;x<ix;x++)
+   {
+   y=(int) iy*((n-k)*1./n*sin(k*(lx+(1.*x/ix)*rx))-ly)/ry;
+   line(ox,oy,x,y);
+   point(x,y);
+   ox=x;oy=y;
+   }
+}
+
+
+
+show_output();
+
+return;
+
+}
+

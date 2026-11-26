@@ -1,0 +1,212 @@
+#include stdio
+
+FILE *prtout;
+
+int no_dat;
+int no_var;
+
+#include "[user.bst9507.headers]linear_models.h"
+#include "[user.bst9507.headers]stat_procedures.h"
+
+void analyse(float **data,int no_var,int no_dat,char *var_names);
+
+
+/* Software for linear model analysis */
+
+
+main() 
+   {
+
+   float **data;
+   char **var_names;
+
+   char fname[20],name_a[20],name_b[20];
+   int i1,j1,ans,i,c;
+   FILE *in;
+
+
+
+   printf("\033[2J\033[H");
+/*   printf("\nEnter no of variables : ");scanf("%d",&no_var);
+   printf("\nEnter no of data : ");scanf("%d",&no_dat);*/
+   printf("\n\nEnter the name of the input file:");scanf("%s",fname);
+   in=fopen(fname,"r");
+
+   printf("\n\n  You can specify a single file which may be used as an");  
+   printf("\n  output file for all routines . This file may be directly");
+   printf("\n  printed in a LA210 ( but not necessarily in a terminal).");
+   printf("\n  In each routine , you will have the choice of appending ");
+   printf("\n  the result of that routine to this file . You are required");
+   printf("\n  to name this file now . You will have to give a name even");
+   printf("\n  if you do not want any such file .");
+
+   printf("\n\n File: ");scanf("%s",fname);
+   prtout=fopen(fname,"w");
+
+/* REPLACING THIS BY AN 'INTELLIGENT'PROCEDURE,CHECK APPLICABILITY
+
+   printf("\nEnter no of variables : ");scanf("%d",&no_var);
+   printf("\nEnter no of data : ");scanf("%d",&no_dat);
+
+
+   printf("Read names of variables from input file ? [Y]\n");
+   ans=getche();
+
+   if ((ans!='n')&&(ans!='N'))
+   for(j1=0;j1<no_var;j1++)
+	fscanf(in,"%s",var_names[j1]);
+
+   else for(j1=0;j1<no_var;j1++)
+   	{
+   	printf("Enter name of variable %d : ",j1);
+	scanf("%s",var_names[j1]);
+   	}
+
+*/
+
+
+   fscanf(in,"%d",&no_var);
+   fscanf(in,"%d",&no_dat);
+
+   printf("\n%d   %d",no_var,no_dat);
+
+   while((c=fgetc(in))<=40){printf("\nCHAR :%d %c",c,c);}
+
+   rewind(in);
+
+   data=(float **)malloc(no_var*sizeof(int *));
+   for(i1=0;i1<no_var;i1++)
+   data[i1]=(float *)malloc(no_dat*sizeof(int));
+
+
+   var_names=(char **)malloc(no_var*sizeof(char *));
+   for(i1=0;i1<no_var;i1++)
+   var_names[i1]=(char *)malloc(20*sizeof(char));
+
+   fscanf(in,"%d",&no_var);
+   fscanf(in,"%d",&no_dat);
+
+   if(c>64)
+   	{
+   	for(j1=0;j1<no_var;j1++) fscanf(in,"%s",var_names[j1]);
+   	}
+   else for(j1=0;j1<no_var;j1++)
+   	{
+   	printf("Enter name of variable %d : ",j1);
+	scanf("%s",var_names[j1]);
+   	}
+
+
+   for(i1=0;i1<no_dat;i1++)
+   for(j1=0;j1<no_var;j1++)
+	fscanf(in,"%f",&data[j1][i1]);
+
+   fclose(in);
+
+
+   analyse(data,no_var,no_dat,var_names);
+
+
+   return; /* end of main*/
+   }
+
+
+
+
+
+void analyse(float **data,int no_var,int no_dat,char *var_names)
+   {
+
+   mat xx,y,beta,y_hat,e_hat,var_mat;
+   int i1,j1,ans,i,c;
+   float var_hat;
+
+   convert_to_design_mat(data,no_var,no_dat,&xx,&y,var_names);
+
+   beta=beta_hat_ols(&xx,&y);
+
+   y_hat=mat_mult(&xx,&beta);
+   e_hat=scalar_mat_mult(&y_hat,-1);
+   e_hat=mat_add(&y,&e_hat);
+
+   var_hat=norm(&e_hat)/(xx.m-xx.n);
+
+   printf("\nAppend results to printable output file ? [N]");
+   ans=getche();
+   if(ans=='Y')ans='y';
+
+   printf("\nDesign Matrix :\n");
+   show_mat(&xx);
+
+
+   printf("\n\nEstimated coefficients :\n\n");
+   show_mat(&beta);
+
+   if(ans=='y')
+	{
+	fprintf(prtout,"\n\nestimated coefficients :\n\n");
+	fshow_mat(&beta,prtout);
+	}
+
+
+   printf("\n\n\n   y           y_hat         e_hat \n");
+   if(ans=='y')fprintf(prtout,"\n\n\n   y           y_hat         e_hat \n");
+
+
+   for(i=0;i<no_dat;i++)
+	{
+	printf("\n%11.4f   %11.4f   %11.4f",y.x[i][0],-y_hat.x[i][0],e_hat.x[i][0]);
+	if(ans=='y')fprintf(prtout,"\n%11.4f   %11.4f   %11.4f",y.x[i][0],-y_hat.x[i][0],e_hat.x[i][0]);
+	}
+
+   printf("\n\nestimated variance :  %f\n",var_hat);
+   if(ans=='y')fprintf(prtout,"\n\nestimated variance :  %f\n",var_hat);
+
+
+   var_mat=transpose(&xx);
+   var_mat=mat_mult(&var_mat,&xx);
+   var_mat=inverse(&var_mat);
+   var_mat=scalar_mat_mult(&var_mat,var_hat);
+
+   printf("\n\nestimated variance-covariance matrix of beta_hat :  \n");
+
+   show_mat(&var_mat);
+
+   if(ans=='y')
+	{
+	fprintf(prtout,"\n\nestimated variance-covariance matrix of beta_hat :  \n");
+	fshow_mat(&var_mat,prtout);
+	}
+
+
+/*  Testing for BETA */
+
+label1:
+
+   test_for_beta(&beta,&var_mat,xx.m-xx.n);
+
+   printf("\nDo you want to test for some other values of beta ? [N] ");
+   ans=getche();
+
+   if((ans=='y')||(ans=='Y'))goto label1;
+
+
+
+   printf("\nDo you want to test hypotheses of the form Aß=0 ? [N] ");
+   ans=getche();
+label2:
+   if((ans=='y')||(ans=='Y'))general_test_for_beta(&xx,&y,var_hat);
+
+   if((ans=='y')||(ans=='Y'))
+   {
+   printf("\nDo you want to test another Aß=0? [N] ");
+   ans=getche();
+   }
+
+   if((ans=='y')||(ans=='Y'))goto label2;
+
+
+   }
+
+
+

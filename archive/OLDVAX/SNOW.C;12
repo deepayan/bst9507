@@ -1,0 +1,51 @@
+#include "[user.bst9507.headers]graphics.h"
+
+
+void flake(int,int,int,int);
+
+main() {
+FILE *out;
+int temp,k;
+int x,y;
+
+initgraph();
+
+color=1;
+triangle(50,70,250,70,150,243);
+
+flake(50,70,150,243);
+flake(150,243,250,70);
+flake(250,70,50,70);
+
+show_output();
+
+return;
+
+}
+
+
+
+void flake(int x1,int y1,int x2,int y2) {
+
+int x3,x4,x5,y3,y4,y5;
+
+if ((x1-x2)*(x1-x2)+(y1-y2)*(y1-y2)<=4) return;
+
+x3= (int)(2*x1+x2)/3;
+y3= (int)(2*y1+y2)/3;
+x4= (int)(2*x2+x1)/3;
+y4= (int)(2*y2+y1)/3;
+
+x5= (int) (x3+(x3-x1)/2+(y1-y3)*.866);
+y5= (int) (y3+(x3-x1)*0.866+(y3-y1)/2);
+
+triangle(x3,y3,x4,y4,x5,y5);
+
+flake(x1,y1,x3,y3);
+flake(x3,y3,x5,y5);
+flake(x5,y5,x4,y4);
+flake(x4,y4,x2,y2);
+
+return;
+}
+

@@ -1,0 +1,19 @@
+#include curses
+ 
+FILE *prtout;
+
+WINDOW *prompt;
+
+float **data;
+char **var_names;
+int no_dat;
+int no_var;
+int eff_no_dat;   /*   no of unmasked data  */
+char *mask;
+
+char *dir_name;
+extern char* result_of_browse(char*);
+
+#include "[user.bst9507.headers]wstat.h"
+
+

@@ -1,0 +1,108 @@
+
+
+void bar(WINDOW *win,int x,int ht,int wd,int winht,int winwd)
+{
+int i;
+
+if (ht>0)
+{
+
+for(i=1;i<=ht;i++)
+{
+   wmove(win,(winht-2)-i,x);waddch(win,'x');
+   wmove(win,(winht-2)-i,x+wd);waddch(win,'x');
+}
+
+for(i=x;i<=x+wd;i++)
+{
+   wmove(win,(winht-2),i);waddch(win,'q');
+   wmove(win,(winht-2)-ht,i);waddch(win,'q');
+}
+
+wmove(win,(winht-2),x);waddch(win,'v');
+wmove(win,(winht-2),x+wd);waddch(win,'v');
+wmove(win,(winht-2)-ht,x);waddch(win,'l');
+wmove(win,(winht-2)-ht,x+wd);waddch(win,'k');
+}
+
+return;
+}
+
+
+
+
+
+void draw(WINDOW *w1,int wht,int wwd,float relfreq[],int class)
+{
+int x,width,hht;
+float maxfreq=0.00001;
+
+
+/*  Variables
+
+  class	No of Classes 
+  data	The given frequencies 
+  x	Nothing in particular
+  width	Width of the Histogram
+  wht	Window Height
+  wwd	Window Width 
+  hht	Maximum Height of Histogram ( corr to maximum relative frequency )
+maxfreq	Maximum Relative Frequency among the given classes
+
+*/
+
+wclear(w1);
+wrefresh(w1);
+
+for (x=1;x<=class;x++) 
+   if (relfreq[x]>maxfreq) maxfreq=relfreq[x];
+
+hht=(wht-3)/maxfreq;
+width=(wwd-3)/class;
+
+wprintw(w1,"(0");
+box(w1,'x','q');
+mvwaddch(w1,wht-1,0,'m');
+mvwaddch(w1,wht-1,wwd-1,'j');
+mvwaddch(w1,0,wwd-1,'k');
+
+
+wmove(w1,wht-2,2);
+for(x=1;x<=width*class;x++) wprintw(w1,"q");
+
+for (x=1;x<=class;x++) 
+{
+   bar(w1,2+(x-1)*width,(int)(hht*relfreq[x]),width,wht,wwd);
+   wmove(w1,wht-1,2+(x-1)*width);wprintw(w1,"%d",x%10);
+}
+
+for (x=1;x<=class;x++) 
+if ((int)(hht*relfreq[x])>0)
+{
+   if ((int)(hht*relfreq[x-1])>(int)(hht*relfreq[x])) {
+	mvwaddch(w1,(wht-2)-(int)(hht*relfreq[x]),2+(x-1)*width,'t');
+	}
+
+   if ((int)(hht*relfreq[x])<(int)(hht*relfreq[x+1])) {
+	mvwaddch(w1,(wht-2)-(int)(hht*relfreq[x]),2+width+(x-1)*width,'u');
+	}
+   if ((int)(hht*relfreq[x-1])==(int)(hht*relfreq[x])) {
+   	mvwaddch(w1,(wht-2)-(int)(hht*relfreq[x]),2+(x-1)*width,'w');
+	}
+}
+
+
+
+wprintw(w1,"(B");
+wsetattr(w1,_BOLD);
+wmove(w1,0,0);wprintw(w1,"Histogram");
+wclrattr(w1,_BOLD);
+wrefresh(w1);
+return;
+}
+
+
+
+
+
+
