@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Othello (1999) - WebAssembly Retro Terminal</title>
+    <style>
+        :root {
+            --bg-color: #0c0f12;
+            --term-bg: #050709;
+            --term-border: #1f2937;
+            --text-color: #e5e7eb;
+            --accent-green: #10b981;
+            --white-piece: #38bdf8;
+            --red-piece: #f43f5e;
+            --cursor-color: #fbbf24;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            color: var(--accent-green);
+            letter-spacing: 2px;
+            margin-bottom: 6px;
+        }
+
+        header p {
+            color: #9ca3af;
+            font-size: 0.95rem;
+        }
+
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        .terminal-wrapper {
+            background: var(--term-bg);
+            border: 2px solid var(--term-border);
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6), 0 0 15px rgba(16, 185, 129, 0.1);
+            padding: 16px;
+            overflow-x: auto;
+            max-width: 100%;
+        }
+
+        pre#othello-screen {
+            font-family: "JetBrains Mono", "Courier New", Courier, monospace;
+            font-size: 14px;
+            line-height: 1.25;
+            color: #d1d5db;
+            background: transparent;
+            user-select: none;
+            white-space: pre;
+            margin: 0;
+        }
+
+        /* Piece & cursor styling in web terminal */
+        .piece-white {
+            color: var(--white-piece);
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+        }
+
+        .piece-red {
+            color: var(--red-piece);
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(244, 63, 94, 0.6);
+        }
+
+        .cursor-hilite {
+            color: var(--cursor-color);
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(251, 191, 36, 0.8);
+        }
+
+        .grid-line {
+            color: var(--accent-green);
+        }
+
+        /* On-screen controls */
+        .controls-panel {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+            background: #111827;
+            padding: 15px 20px;
+            border-radius: 8px;
+            border: 1px solid #1f2937;
+        }
+
+        .dpad-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 48px);
+            grid-template-rows: repeat(3, 42px);
+            gap: 6px;
+        }
+
+        .btn {
+            background: #1f2937;
+            color: #f3f4f6;
+            border: 1px solid #374151;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+
+        .btn:hover {
+            background: #374151;
+            border-color: #4b5563;
+        }
+
+        .btn:active {
+            background: var(--accent-green);
+            color: #000;
+            transform: scale(0.96);
+        }
+
+        .btn-enter {
+            background: #065f46;
+            border-color: #059669;
+            color: #a7f3d0;
+            padding: 10px 24px;
+            font-size: 15px;
+            height: 48px;
+        }
+
+        .btn-enter:hover {
+            background: #047857;
+        }
+
+        .btn-num {
+            width: 44px;
+            height: 40px;
+        }
+
+        .action-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .num-group {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .instructions {
+            background: #111827;
+            border: 1px solid #1f2937;
+            border-radius: 8px;
+            padding: 16px 20px;
+            max-width: 900px;
+            width: 100%;
+            font-size: 0.9rem;
+            color: #9ca3af;
+            line-height: 1.5;
+        }
+
+        .instructions h3 {
+            color: #f3f4f6;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+
+        .instructions ul {
+            margin-left: 20px;
+        }
+
+        .instructions li {
+            margin-bottom: 4px;
+        }
+
+        @media (max-width: 768px) {
+            pre#othello-screen {
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>OTHELLO (REVERSI)</h1>
+        <p>Original 1999 VAX/Curses Game by Deepayan Sarkar &bull; Ported to WebAssembly</p>
+    </header>
+
+    <div class="main-container">
+        <div class="terminal-wrapper">
+            <pre id="othello-screen">Loading WebAssembly Othello...</pre>
+        </div>
+
+        <div class="controls-panel">
+            <div class="dpad-grid">
+                <div></div>
+                <button class="btn" onclick="sendKey(307)">▲</button>
+                <div></div>
+                <button class="btn" onclick="sendKey(309)">◀</button>
+                <button class="btn" onclick="sendKey(10)" style="font-size: 11px;">SET</button>
+                <button class="btn" onclick="sendKey(310)">▶</button>
+                <div></div>
+                <button class="btn" onclick="sendKey(308)">▼</button>
+                <div></div>
+            </div>
+
+            <div class="action-group">
+                <button class="btn btn-enter" onclick="sendKey(10)">ENTER / SELECT</button>
+                <div class="num-group">
+                    <button class="btn btn-num" onclick="sendKey('1'.charCodeAt(0))">1</button>
+                    <button class="btn btn-num" onclick="sendKey('2'.charCodeAt(0))">2</button>
+                    <button class="btn btn-num" onclick="sendKey('3'.charCodeAt(0))">3</button>
+                    <button class="btn btn-num" onclick="sendKey('4'.charCodeAt(0))">4</button>
+                </div>
+            </div>
+
+            <div class="action-group">
+                <button class="btn" onclick="sendKey('q'.charCodeAt(0))" style="padding: 10px 18px; border-color: #7f1d1d; color: #fca5a5;">Quit (q)</button>
+                <button class="btn" onclick="location.reload()" style="padding: 10px 18px;">Restart</button>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <h3>How to Play:</h3>
+            <ul>
+                <li><strong>Keyboard Controls:</strong> Use <strong>Arrow keys</strong> (or <strong>u, d, l, r</strong>) to navigate cursor; press <strong>Enter</strong> or <strong>Space</strong> to place a disc.</li>
+                <li><strong>Touch / On-Screen Controls:</strong> Use the direction pad and <strong>ENTER</strong> button above.</li>
+                <li><strong>Menu Selection:</strong> Press <strong>1</strong> or <strong>2</strong> to choose mode and turn order; press <strong>1&ndash;4</strong> for AI difficulty level.</li>
+                <li><strong>Rules:</strong> Trap one or more opponent discs between your placed disc and another disc of your color along any straight line (horizontal, vertical, or diagonal) to flip them. The player with the most discs wins!</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        function sendKey(code) {
+            if (window.othello_send_key) {
+                window.othello_send_key(code);
+            }
+        }
+    </script>
+
+    <!-- Load Emscripten WebAssembly Module -->
+    <script src="othello.js"></script>
+
+</body>
+</html>
