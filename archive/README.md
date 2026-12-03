@@ -621,3 +621,219 @@ To explore porting with minimal intervention, the recommended progression is:
 
     - Bring up the curses TUI using modern ncurses and evaluate Emscripten web terminal deployment.
 
+
+## OpenVMS
+
+The code here may or may not run on OpenVMS. To try, here are some instructions:
+
+Running OpenVMS x86-64 on KVM is officially supported and much easier than setting up SIMH.
+
+### Request the Community Package
+
+* Apply on VSI's portal: Fill out the form on the VMS Software [Community License](https://vmssoftware.com/community/community-license/) page.
+
+* Once approved, you'll get a download link for a pre-installed x86-64
+  system disk (.vmdk) bundled with OpenVMS, compilers, and development
+  tools. Note that the embedded license is time-limited.
+
+### Convert the Disk Image for KVM
+
+While QEMU/KVM can attach .vmdk files directly, converting it to .qcow2 gives better performance and snapshot support on Linux:
+
+```bash
+qemu-img convert -f vmdk -O qcow2 openvms-disk.vmdk openvms-disk.qcow2
+```
+
+### Configure the KVM Virtual Machine
+
+OpenVMS x86-64 is picky about virtual hardware, so match these
+settings when creating the VM in virt-manager or virt-install (see the
+VSI OpenVMS on KVM Portal for full details)
+
+<https://howto.vmssoftware.com/KVM/index.html>
+
+* Firmware: Must use UEFI (OVMF), not legacy BIOS. Disable Secure Boot
+  unless you manually enroll VSI's MOK certificate.
+
+* Chipset & CPU: Use Q35 chipset and set CPU mode to host-passthrough
+  (OpenVMS requires modern x86-64 instructions like AVX/SSE4.2). Give
+  it at least 2 vCPUs and 4–8 GB of RAM.
+
+* Storage Controller: Attach the .qcow2 disk using VirtIO or SATA/AHCI
+  (avoid legacy IDE).
+
+* Console (Important): OpenVMS x86-64 outputs its boot manager and
+  primary console (OPA0:) over the serial port (ttyS0), not a
+  graphical VGA desktop. Connect via virsh console <vm-name> or the
+  Serial 1 view in virt-manager.
+
+* Networking: Use VirtIO (virtio-net) or e1000 bridged/NAT networking.
+  
+
+### Command
+
+Here is the exact virt-install command to import and boot the
+converted OpenVMS x86-64 disk image on KVM:
+
+```bash
+virt-install \
+  --name openvms-x86 \
+  --machine q35 \
+  --cpu host-passthrough \
+  --vcpus 2 \
+  --memory 4096 \
+  --boot uefi,firmware.feature0.name=secure-boot,firmware.feature0.enabled=no \
+  --controller type=scsi,model=virtio-scsi \
+  --disk path=/var/lib/libvirt/images/openvms-disk.qcow2,bus=scsi \
+  --network network=default,model=virtio \
+  --graphics none \
+  --console pty,target_type=serial \
+  --os-variant generic \
+  --import
+```
+
+
+Quick Notes on the Flags
+
+* Disk path & permissions. Place the .qcow2 file in
+  /var/lib/libvirt/images/ (or ensure libvirt-qemu / qemu has
+  read-write permissions to wherever you store it).
+
+* Storage bus. VSI's KVM guide uses virtio-scsi (bus=scsi) rather than
+  legacy virtio-blk (bus=virtio), which maps cleanly to OpenVMS DKA
+  device names.
+
+* Serial console. --graphics none and --console pty,target_type=serial
+  drop you straight into the UEFI boot manager and OpenVMS console
+  (OPA0:) right in your terminal. (Press Ctrl + ] to detach from the
+  serial console later without shutting down the VM.)
+
+* Older virt-install versions. If your distro's virt-install complains
+  about firmware.feature0, shorten the boot flag to --boot uefi (OVMF
+  defaults to Secure Boot disabled on most Linux distributions).  Once
+  it boots, would you like the steps to configure TCP/IP and SSH
+  inside OpenVMS so you can log in over the network?
+
+
+### Configure TCP/IP
+
+To get network access on your OpenVMS x86-64 VM, configure VSI TCP/IP
+Services using @SYS$MANAGER:TCPIP$CONFIG first, then start OpenSSH
+using @SYS$STARTUP:SSH$STARTUP. Note that VSI OpenVMS x86-64 uses a
+standalone VSI OpenSSH package rather than the legacy SSH built into
+TCP/IP Services.
+
+[1] (https://docs.vmssoftware.com/vsi-openvms-x86-64-v92-installation-guide/), 
+
+[2] (https://support.hpe.com/hpesc/public/docDisplay?docId=sf000059507en_us&docLocale=en_US), 
+
+[3] (https://docs.vmssoftware.com/docs/VSI_OpenSSH-8.9-1H01-RN.pdf)
+
+1. Log In at the Serial Console
+
+Once the VM finishes booting to the Username: prompt:
+
+* Username: SYSTEM
+
+* Password: Check the README included with your VSI Community License
+  download (it is either blank or a default password set for the
+  image).
+
+2. Configure TCP/IP Services
+
+Run the interactive TCP/IP configuration script: 
+
+<https://support.hpe.com/hpesc/public/docDisplay?docId=sf000059507en_us&docLocale=en_US>
+
+```dcl
+$ @SYS$MANAGER:TCPIP$CONFIG
+```
+
+Walk through the menu options in order:
+
+* Option 1 (Core environment):
+
+	* Interfaces: Select your virtual NIC (usually WE0 or IE0). Choose
+      DHCP (which works out of the box with KVM's default NAT network)
+      or assign a static IP on 192.168.122.x.
+
+	* Routing: Configure your default gateway (192.168.122.1 for KVM's
+      default network) if using a static IP.
+
+	* BIND Resolver: Add a DNS server (e.g., 192.168.122.1 or 1.1.1.1)
+      and your domain name. 
+	  
+	  [1](https://www.rs-online.com/designspark/hands-on-with-openvms-x86),
+      [2](https://support.hpe.com/hpesc/public/docDisplay?docId=sf000059507en_us&docLocale=en_US)
+
+* Option 2 (Client components) & Option 3 (Server components): Enable
+  basic clients like FTP or NTP if desired, and exit back to the main
+  menu (do not enable legacy SSH inside TCPIP$CONFIG, as VSI OpenSSH
+  handles it separately). 
+  
+  [1](https://docs.vmssoftware.com/vsi-tcpip-services-for-openvms-6031-release-notes/), [2](https://www.rs-online.com/designspark/hands-on-with-openvms-x86)
+
+* Option 6 (Start VSI TCP/IP Services): Start the network stack
+  immediately. 
+  
+  [1](https://www.rs-online.com/designspark/hands-on-with-openvms-x86)
+
+* Option E: Exit TCPIP$CONFIG.
+
+Verify your assigned IP address from the DCL prompt:
+
+```dcl
+$ TCPIP SHOW INTERFACE /FULL
+```
+
+
+3. Start and Enable OpenSSH
+
+VSI's community .vmdk ships with OpenSSH pre-installed. Start the SSH
+server: 
+
+[1](https://docs.vmssoftware.com/vsi-openvms-x86-64-v92-installation-guide/)
+
+```dcl
+$ @SYS$STARTUP:SSH$STARTUP
+```
+
+If the startup script reports missing host keys or uninitialized
+directories, run @SYS$MANAGER:SSH$CONFIG first (if present) or
+reinstall/reconfigure via PRODUCT RECONFIGURE OPENSSH. 
+
+[1](https://docs.vmssoftware.com/docs/VSI_OpenSSH-8.9-1H01-RN.pdf)
+
+4. Make TCP/IP and SSH Start Automatically on Boot
+
+To ensure networking comes up automatically every time you boot the VM, edit the system startup file (SYS$MANAGER:SYSTARTUP_VMS.COM): [1] (https://vmssoftware.com/openkits/i64opensource/I64VMS-OPENSSH-V0809-1C-1-RNOTES.PDF)
+
+```dcl
+$ EDIT/TPU SYS$MANAGER:SYSTARTUP_VMS.COM
+```
+
+(Or append the lines directly from DCL without an editor):
+
+```dcl
+$ OPEN/APPEND STARTUP_FILE SYS$MANAGER:SYSTARTUP_VMS.COM
+$ WRITE STARTUP_FILE "$ @SYS$STARTUP:TCPIP$STARTUP.COM"
+$ WRITE STARTUP_FILE "$ @SYS$STARTUP:SSH$STARTUP.COM"
+$ CLOSE STARTUP_FILE
+```
+
+(Note: If @SYS$STARTUP:TCPIP$STARTUP.COM is already present in
+SYSTARTUP_VMS.COM—sometimes commented out with $!—uncomment it and
+place @SYS$STARTUP:SSH$STARTUP.COM right below it.) 
+
+[1](https://vmssoftware.com/openkits/i64opensource/I64VMS-OPENSSH-V0809-1C-1-RNOTES.PDF)
+
+5. Connect from Your Linux Host
+
+Detach from the KVM serial console (Ctrl + ]) and SSH into the IP
+address shown by TCPIP SHOW INTERFACE:
+
+```bash
+ssh system@<openvms-ip-address>
+```
+
+
